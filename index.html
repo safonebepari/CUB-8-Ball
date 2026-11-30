@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CUB 8-Ball | University Pool Ranking</title>
+  <meta name="description" content="Official 8-Ball Pool Ranking and Match Verification System for Canadian University of Bangladesh (CUB) students. Track ranks, submit matches, and climb the leaderboard.">
+  <meta name="theme-color" content="#0b0f12">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- App Wrapper (Centered Container for PC & Mobile-First Frame) -->
+  <div id="app-container" class="app-container">
+
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo-mark">
+          <div class="brand-crest-emblem" aria-label="CUB 8-Ball Logo">
+            <svg class="crest-svg" viewBox="0 0 68 44" width="62" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <!-- 3D 8-Ball Ball Gradient: Obsidian deep shadow with rich crimson undertone -->
+                <radialGradient id="ballGrad" cx="35%" cy="30%" r="68%" fx="28%" fy="24%">
+                  <stop offset="0%" stop-color="#334155"/>
+                  <stop offset="38%" stop-color="#0f172a"/>
+                  <stop offset="78%" stop-color="#020617"/>
+                  <stop offset="100%" stop-color="#c8102e"/>
+                </radialGradient>
+                <!-- Specular Highlight for Glossy Shine -->
+                <linearGradient id="specularGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                </linearGradient>
+                <!-- Subtle Inner Shadow for Ball Depth -->
+                <radialGradient id="innerShadow" cx="50%" cy="50%" r="50%">
+                  <stop offset="82%" stop-color="#000000" stop-opacity="0"/>
+                  <stop offset="100%" stop-color="#000000" stop-opacity="0.5"/>
+                </radialGradient>
+              </defs>
+
+              <!-- Left-Facing CUB Half-Maple Leaf Crest Layer (Tucked behind 8-ball, extending wide to the left) -->
+              <g class="crest-maple-accent" transform="translate(48, 1) scale(-0.35, 0.35)">
+                <path fill="#c8102e" fill-rule="evenodd" d="M100 4 L87 23 L74 18 L82 46 L60 32 L64 42 L14 41 L24 54 L18 64 L52 74 L45 86 L94 79 L94 122 L100 122 Z M95 66 C92 52 92 38 96 26 C98 38 98 52 95 66 Z M91 68 C81 60 75 52 72 44 C79 49 86 58 91 68 Z M88 71 C74 65 61 57 48 48 C63 52 76 60 88 71 Z M86 74 C70 72 54 67 38 60 C55 62 71 67 86 74 Z M87 77 C75 78 64 78 54 78 C65 75 76 75 87 77 Z"/>
+              </g>
+
+              <!-- Drop shadow circle for the 8-ball -->
+              <circle cx="48" cy="24" r="17" fill="rgba(15, 23, 42, 0.25)"/>
+
+              <!-- Outer White Rim / Trim for 8-ball -->
+              <circle cx="48" cy="22" r="17.5" fill="none" stroke="#ffffff" stroke-width="2"/>
+
+              <!-- 3D 8-Ball Sphere Layer -->
+              <circle cx="48" cy="22" r="17" fill="url(#ballGrad)"/>
+              <circle cx="48" cy="22" r="17" fill="url(#innerShadow)"/>
+
+              <!-- Glossy Top-Left Specular Reflection -->
+              <ellipse cx="43.5" cy="14" rx="6.5" ry="3.2" fill="url(#specularGrad)" transform="rotate(-28 43.5 14)"/>
+
+              <!-- Crisp White Center Inset Circle for the Number 8 -->
+              <circle cx="48" cy="22" r="7.5" fill="#ffffff" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.35))"/>
+
+              <!-- Bold Number 8 -->
+              <text x="48" y="25.5" font-family="'Inter', -apple-system, sans-serif" font-size="10.5" font-weight="900" fill="#0f172a" text-anchor="middle">8</text>
+            </svg>
+          </div>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title"><span class="brand-cub">CUB</span> <span class="brand-num">8-BALL</span></h1>
+          <span class="brand-sub">CAMPUS POOL LADDER</span>
+        </div>
+      </div>
+
+      <!-- Desktop Top Nav -->
+      <nav class="desktop-nav" id="desktop-nav">
+        <button class="nav-btn active" data-tab="leaderboard" id="pc-tab-leaderboard">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34"/>
+            <path d="M6 4h12v7a6 6 0 0 1-12 0V4z"/>
+          </svg>
+          <span>Leaderboard</span>
+        </button>
+        <button class="nav-btn" data-tab="submit-match" id="pc-tab-submit">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="16"/>
+            <line x1="8" y1="12" x2="16" y2="12"/>
+          </svg>
+          <span>Submit Match</span>
+        </button>
+        <button class="nav-btn" data-tab="approvals" id="pc-tab-approvals">
+          <div class="icon-badge-wrap">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="badge approval-badge-count" id="nav-badge-approvals" style="display: none;">0</span>
+          </div>
+          <span>Approvals</span>
+        </button>
+        <button class="nav-btn" data-tab="profile" id="pc-tab-profile">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span>Profile</span>
+        </button>
+      </nav>
+
+      <!-- Auth Header Widget -->
+      <div class="header-right" id="header-auth-zone">
+        <button id="btn-open-login" class="btn-primary-sm glow-btn">
+          <svg class="google-g-icon" viewBox="0 0 24 24" width="16" height="16">
+            <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/>
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
+            <path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3 0-.8.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 12.3 0 15.2s.7 5.5 1.9 7.9l3.7-2.9z"/>
+            <path fill="#34A853" d="M12 23.5c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 17C3.7 20.7 7.5 23.5 12 23.5z"/>
+          </svg>
+          <span>Sign In</span>
+        </button>
+
+        <div id="user-header-pill" class="user-pill hidden" title="Account Settings">
+          <div class="user-avatar-small" id="header-user-avatar">?</div>
+          <div class="user-meta-small">
+            <span class="user-name-small" id="header-user-name">User</span>
+            <span class="user-pts-small" id="header-user-pts">1000 pts</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Dynamic Viewports -->
+    <main class="main-body" id="main-content">
+
+      <!-- ================= TAB 1: LEADERBOARD ================= -->
+      <section id="view-leaderboard" class="view-section active">
+        <!-- Banner / Hero Stats -->
+        <div class="league-hero-card">
+          <div class="hero-bg-felt"></div>
+          <svg class="hero-maple-watermark hero-maple-watermark-left" viewBox="0 0 100 125" aria-hidden="true">
+            <path fill-rule="evenodd" d="M100 4 L87 23 L74 18 L82 46 L60 32 L64 42 L14 41 L24 54 L18 64 L52 74 L45 86 L94 79 L94 122 L100 122 Z M95 66 C92 52 92 38 96 26 C98 38 98 52 95 66 Z M91 68 C81 60 75 52 72 44 C79 49 86 58 91 68 Z M88 71 C74 65 61 57 48 48 C63 52 76 60 88 71 Z M86 74 C70 72 54 67 38 60 C55 62 71 67 86 74 Z M87 77 C75 78 64 78 54 78 C65 75 76 75 87 77 Z"/>
+          </svg>
+          <svg class="hero-maple-watermark" viewBox="0 0 100 125" aria-hidden="true">
+            <path fill-rule="evenodd" d="M100 4 L87 23 L74 18 L82 46 L60 32 L64 42 L14 41 L24 54 L18 64 L52 74 L45 86 L94 79 L94 122 L100 122 Z M95 66 C92 52 92 38 96 26 C98 38 98 52 95 66 Z M91 68 C81 60 75 52 72 44 C79 49 86 58 91 68 Z M88 71 C74 65 61 57 48 48 C63 52 76 60 88 71 Z M86 74 C70 72 54 67 38 60 C55 62 71 67 86 74 Z M87 77 C75 78 64 78 54 78 C65 75 76 75 87 77 Z"/>
+          </svg>
+          <div class="hero-content">
+            <div class="hero-badge">
+              <span class="pulse-dot"></span> Official CUB Pool Ranking
+            </div>
+            <h2 class="hero-title">CUB 8-Ball Leaderboard</h2>
+            <p class="hero-desc">Track verified campus matches, climb the university ladder, and hold the #1 spot.</p>
+            
+            <div class="hero-quick-stats">
+              <div class="stat-box">
+                <span class="stat-num" id="stat-total-players">0</span>
+                <span class="stat-lbl">Players</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-num" id="stat-total-matches">0</span>
+                <span class="stat-lbl">Ranked Matches</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-num text-gold" id="stat-top-score">1000</span>
+                <span class="stat-lbl">Top Points</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top 3 Podium Cards -->
+        <div class="podium-section" id="podium-section">
+          <!-- Dynamically generated Top 3 Podium (2nd, 1st, 3rd) -->
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="search-filter-card">
+          <div class="search-input-wrapper">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="leaderboard-search" class="search-input" placeholder="Search by player name or Student ID (e.g. 261-115)...">
+            <button id="search-clear-btn" class="search-clear hidden" aria-label="Clear Search">✕</button>
+          </div>
+
+          <div class="dept-filter-row" id="dept-filter-chips" role="tablist" aria-label="Filter by Department">
+            <button type="button" class="dept-chip active" data-dept="ALL">All</button>
+            <button type="button" class="dept-chip" data-dept="CSE">CSE</button>
+            <button type="button" class="dept-chip" data-dept="BBA">BBA</button>
+            <button type="button" class="dept-chip" data-dept="EEE">EEE</button>
+            <button type="button" class="dept-chip" data-dept="ENG">ENG</button>
+            <button type="button" class="dept-chip" data-dept="LLB">LLB</button>
+          </div>
+        </div>
+
+        <!-- Leaderboard Table List -->
+        <div class="section-heading-row">
+          <h3 class="section-heading">Player Rankings</h3>
+          <span class="sub-counter" id="players-count-label">Showing all players</span>
+        </div>
+
+        <div class="leaderboard-list-card" id="leaderboard-container">
+          <!-- Dynamically rendered ranks -->
+        </div>
+
+        <!-- Recent Matches Feed Section -->
+        <div class="recent-matches-section">
+          <div class="section-heading-row">
+            <div class="heading-with-icon">
+              <span class="live-indicator"></span>
+              <h3 class="section-heading">Recent Matches Feed</h3>
+            </div>
+            <span class="sub-counter">Live verified</span>
+          </div>
+
+          <div class="recent-feed-list" id="recent-matches-container">
+            <!-- Dynamically rendered match results -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: SUBMIT MATCH ================= -->
+      <section id="view-submit-match" class="view-section">
+        <div class="view-header-card">
+          <div class="header-icon-circle emerald-glow">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polygon points="12 8 8 12 12 16 12 8"/>
+              <line x1="16" y1="12" x2="12" y2="12"/>
+            </svg>
+          </div>
+          <div class="view-header-info">
+            <h2 class="view-title">Record Match Result</h2>
+            <p class="view-subtitle">Report a game played against a fellow CUB student. Opponent must approve to verify points.</p>
+          </div>
+        </div>
+
+        <!-- Not Logged In Notice -->
+        <div id="submit-login-prompt" class="auth-gate-card hidden">
+          <div class="gate-icon">🎱</div>
+          <h3>Sign In Required</h3>
+          <p>You must sign in with your CUB student profile before submitting match records.</p>
+          <button class="btn-primary glow-btn" onclick="openLoginModal()">Continue with Google</button>
+        </div>
+
+        <!-- Submit Match Form -->
+        <form id="match-submit-form" class="match-form-card">
+          
+          <!-- Current Submitter Badge -->
+          <div class="form-group">
+            <label class="form-label">Submitting As</label>
+            <div class="current-user-banner" id="submitter-banner">
+              <div class="avatar-sm" id="submit-curr-avatar">?</div>
+              <div class="curr-user-details">
+                <span class="name" id="submit-curr-name">Loading...</span>
+                <span class="badge-sub" id="submit-curr-id">ID: ---</span>
+              </div>
+              <span class="tag-status">Challenger</span>
+            </div>
+          </div>
+
+          <!-- Opponent Selector -->
+          <div class="form-group">
+            <label for="opponent-search-input" class="form-label">
+              <span>Select Opponent</span>
+              <span class="required-star">*</span>
+            </label>
+
+            <div class="custom-combobox" id="opponent-combobox">
+              <div class="combobox-input-wrap">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <input 
+                  type="text" 
+                  id="opponent-search-input" 
+                  class="form-control" 
+                  placeholder="Type name or student ID..." 
+                  autocomplete="off"
+                >
+                <button type="button" id="toggle-dropdown-btn" class="dropdown-arrow-btn">▼</button>
+              </div>
+
+              <!-- Dropdown options list -->
+              <div class="combobox-options hidden" id="opponent-options-list">
+                <!-- Injected via JS -->
+              </div>
+            </div>
+
+            <!-- Selected opponent pill -->
+            <div id="selected-opponent-card" class="selected-player-pill hidden">
+              <div class="avatar-sm" id="selected-opp-avatar">?</div>
+              <div class="opp-info">
+                <strong id="selected-opp-name">Opponent Name</strong>
+                <span id="selected-opp-id">ID: 261-115-000</span>
+              </div>
+              <button type="button" class="remove-selection-btn" id="btn-clear-opponent" title="Change Opponent">✕</button>
+            </div>
+            <input type="hidden" id="selected-opponent-id-val" name="opponentId" required>
+          </div>
+
+          <!-- Match Outcome Radio Cards -->
+          <div class="form-group">
+            <label class="form-label">
+              <span>Match Result</span>
+              <span class="required-star">*</span>
+            </label>
+            <div class="result-choice-grid">
+              <label class="result-card" id="card-choice-i-won">
+                <input type="radio" name="matchOutcome" value="I_WON" checked required>
+                <div class="result-card-inner victory">
+                  <div class="outcome-icon">🏆</div>
+                  <div class="outcome-text">
+                    <span class="outcome-title">I Won!</span>
+                    <span class="outcome-delta text-emerald">+20 Points</span>
+                  </div>
+                  <div class="check-mark">✓</div>
+                </div>
+              </label>
+
+              <label class="result-card" id="card-choice-opp-won">
+                <input type="radio" name="matchOutcome" value="OPPONENT_WON" required>
+                <div class="result-card-inner defeat">
+                  <div class="outcome-icon">🤝</div>
+                  <div class="outcome-text">
+                    <span class="outcome-title">Opponent Won</span>
+                    <span class="outcome-delta text-red">-15 Points</span>
+                  </div>
+                  <div class="check-mark">✓</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Optional Table / Location Note -->
+          <div class="form-group">
+            <label for="match-notes" class="form-label">Match Details / Table # (Optional)</label>
+            <input type="text" id="match-notes" class="form-control" placeholder="e.g. CUB Student Lounge Table 1, 8-ball scratch finish">
+          </div>
+
+          <!-- Anti-Cheat Info Banner -->
+          <div class="info-callout">
+            <div class="callout-icon">🛡️</div>
+            <div class="callout-body">
+              <strong>Anti-Cheat Verification:</strong> Points will not change until your opponent confirms this score under their Approvals tab.
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit" id="btn-submit-match" class="btn-primary btn-block glow-btn-emerald">
+            <span>Submit for Verification</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </form>
+      </section>
+
+      <!-- ================= TAB 3: PENDING APPROVALS ================= -->
+      <section id="view-approvals" class="view-section">
+        <div class="view-header-card">
+          <div class="header-icon-circle gold-glow">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+          </div>
+          <div class="view-header-info">
+            <h2 class="view-title">Match Approvals</h2>
+            <p class="view-subtitle">Review match reports awaiting your signature. Confirm or dispute matches played against you.</p>
+          </div>
+        </div>
+
+        <!-- Approvals Filter Tabs -->
+        <div class="sub-tabs-pill">
+          <button class="sub-tab-btn active" data-approval-view="inbox">
+            Awaiting My Approval (<span id="inbox-count">0</span>)
+          </button>
+          <button class="sub-tab-btn" data-approval-view="sent">
+            Sent by Me (<span id="sent-count">0</span>)
+          </button>
+        </div>
+
+        <!-- Approvals List Container -->
+        <div id="approvals-inbox-list" class="approvals-container">
+          <!-- Injected via JS -->
+        </div>
+
+        <div id="approvals-sent-list" class="approvals-container hidden">
+          <!-- Injected via JS -->
+        </div>
+      </section>
+
+      <!-- ================= TAB 4: PLAYER PROFILE ================= -->
+      <section id="view-profile" class="view-section">
+        <!-- Profile Card Header -->
+        <div class="profile-header-card" id="profile-display-card">
+          <div class="profile-cover"></div>
+          <div class="profile-content">
+            <div class="avatar-large-wrap">
+              <div class="avatar-large" id="prof-avatar">🎱</div>
+              <span class="rank-ring-badge" id="prof-rank-badge">#1</span>
+            </div>
+
+            <div class="profile-names">
+              <h2 class="profile-full-name" id="prof-full-name">Guest Player</h2>
+              <div class="profile-id-badges">
+                <span class="locked-id-badge" title="Student ID cannot be changed">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                  <span id="prof-student-id">ID: 261-000-000</span>
+                </span>
+                <span class="dept-badge" id="prof-dept">Dept: CSE</span>
+              </div>
+            </div>
+
+            <!-- Profile Primary Stats Grid -->
+            <div class="profile-stats-grid">
+              <div class="p-stat-box highlight-gold">
+                <span class="p-stat-val text-gold" id="prof-points">1000</span>
+                <span class="p-stat-lbl">Points</span>
+              </div>
+              <div class="p-stat-box">
+                <span class="p-stat-val" id="prof-matches">0</span>
+                <span class="p-stat-lbl">Played</span>
+              </div>
+              <div class="p-stat-box highlight-green">
+                <span class="p-stat-val text-emerald" id="prof-wins">0</span>
+                <span class="p-stat-lbl">Wins</span>
+              </div>
+              <div class="p-stat-box highlight-red">
+                <span class="p-stat-val text-red" id="prof-losses">0</span>
+                <span class="p-stat-lbl">Losses</span>
+              </div>
+              <div class="p-stat-box span-all">
+                <div class="winrate-bar-header">
+                  <span>Win Rate</span>
+                  <span class="winrate-percent" id="prof-winrate">0%</span>
+                </div>
+                <div class="winrate-progress">
+                  <div class="winrate-fill" id="prof-winrate-bar" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Profile Actions -->
+            <div class="profile-actions-row">
+              <button class="btn-danger-outline" id="btn-profile-logout">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span>Log Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Personal Match History -->
+        <div class="section-heading-row" style="margin-top: 1.5rem;">
+          <h3 class="section-heading">My Match History</h3>
+          <span class="sub-counter" id="prof-history-count">0 games</span>
+        </div>
+
+        <div class="my-history-list" id="prof-history-container">
+          <!-- Injected via JS -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" id="mobile-nav">
+      <button class="m-nav-item active" data-tab="leaderboard" id="m-tab-leaderboard">
+        <div class="m-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34"/>
+            <path d="M6 4h12v7a6 6 0 0 1-12 0V4z"/>
+          </svg>
+        </div>
+        <span class="m-label">Ranks</span>
+      </button>
+
+      <button class="m-nav-item" data-tab="submit-match" id="m-tab-submit">
+        <div class="m-icon-wrap action-center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </div>
+        <span class="m-label">Submit</span>
+      </button>
+
+      <button class="m-nav-item" data-tab="approvals" id="m-tab-approvals">
+        <div class="m-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span class="badge m-badge approval-badge-count" id="mobile-badge-approvals" style="display: none;">0</span>
+        </div>
+        <span class="m-label">Approvals</span>
+      </button>
+
+      <button class="m-nav-item" data-tab="profile" id="m-tab-profile">
+        <div class="m-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
+        <span class="m-label">Profile</span>
+      </button>
+    </nav>
+
+  </div> <!-- End App Container -->
+
+  <!-- ================= MODAL 1: AUTH / LOGIN MODAL ================= -->
+  <div class="modal-backdrop hidden" id="modal-login">
+    <div class="modal-card">
+      <button class="modal-close-btn" id="btn-close-login">✕</button>
+
+      <div class="modal-brand">
+        <div class="ball-eight lg"><span>8</span></div>
+        <h2 class="modal-title">CUB 8-Ball Portal</h2>
+        <p class="modal-subtitle">Canadian University of Bangladesh Pool League</p>
+      </div>
+
+      <div class="modal-body-section">
+        <p class="login-instruction">Sign in with your University Google account to record matches, track ranking points, and verify scores.</p>
+
+        <!-- Mock Switcher for pair-testing player flow -->
+        <div class="mock-login-box">
+          <label class="form-label text-dim">Quick Test Login (Simulate Google User):</label>
+          <div class="user-select-list" id="mock-users-picker">
+            <!-- Injected via JS -->
+          </div>
+
+          <div class="divider-text">
+            <span>OR TEST ONBOARDING</span>
+          </div>
+
+          <button class="btn-google-sign" id="btn-simulate-new-google">
+            <svg class="google-g-icon" viewBox="0 0 24 24" width="20" height="20">
+              <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/>
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
+              <path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3 0-.8.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 12.3 0 15.2s.7 5.5 1.9 7.9l3.7-2.9z"/>
+              <path fill="#34A853" d="M12 23.5c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 17C3.7 20.7 7.5 23.5 12 23.5z"/>
+            </svg>
+            <span>Continue with Google (New Student)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: ONBOARDING MODAL ================= -->
+  <div class="modal-backdrop hidden" id="modal-onboarding">
+    <div class="modal-card">
+      <button type="button" class="modal-back-btn" id="btn-back-onboarding" onclick="document.getElementById('modal-onboarding').classList.add('hidden'); document.getElementById('modal-login').classList.remove('hidden');">← Back</button>
+      <div class="modal-brand">
+        <div class="avatar-large" id="onboard-google-avatar">👤</div>
+        <h2 class="modal-title">Complete Student Profile</h2>
+        <p class="modal-subtitle">Welcome! Set up your CUB official pool registration.</p>
+      </div>
+
+      <form id="onboarding-form" class="modal-form">
+        <div class="form-group">
+          <label for="onboard-name" class="form-label">Full Name <span class="required-star">*</span></label>
+          <input type="text" id="onboard-name" class="form-control" placeholder="e.g. Tanvir Ahmed" required>
+        </div>
+
+        <div class="form-group">
+          <label for="onboard-student-id" class="form-label">
+            Unique Student ID <span class="required-star">*</span>
+          </label>
+          <input 
+            type="text" 
+            id="onboard-student-id" 
+            class="form-control" 
+            placeholder="e.g. 261-115-01 or 261-115-001" 
+            pattern="[0-9]{3}-[0-9]{3}-[0-9]+" 
+            title="Format: XXX-XXX- followed by 1 or more digits (e.g. 261-115-01 or 261-115-123456)"
+            required
+          >
+          <span class="input-hint">⚠️ Locked permanently after saving for fair-play rank tracking.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="onboard-dept" class="form-label">Department / Batch <span class="required-star">*</span></label>
+          <input type="text" id="onboard-dept" class="form-control" placeholder="e.g. CSE - Batch 26" required>
+        </div>
+
+        <button type="submit" class="btn-primary btn-block glow-btn-emerald">
+          Complete Registration &amp; Play
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Box -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- App Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,37 +1,28 @@
-# 🎱 CUB 8-Ball - University 8-Ball Pool Ranking System
+# 🎱 CUB 8-Ball — Official Campus Pool Leaderboard
 
-A modern, responsive, mobile-first web application built with **pure HTML, Vanilla CSS, and Vanilla JavaScript** (strictly zero frameworks or build tools, ready to deploy directly to **GitHub Pages**).
+A permanent, mobile-first web application built for **Canadian University of Bangladesh (CUB)** students to track ranked 8-ball pool matches, verify game results fairly, and climb the all-time university leaderboard.
 
-Designed specifically for the Canadian University of Bangladesh (CUB) pool community.
+Built with **pure HTML5, Vanilla CSS3, and Vanilla JavaScript** (strictly zero build tools or complex bundlers, ready to deploy directly to **GitHub Pages**).
+
+🔗 **Live Demo:** [https://safonebepari.github.io/CUB-8-Ball/](https://safonebepari.github.io/CUB-8-Ball/)
 
 ---
 
-## ✨ Features
+## ✨ Key Features
 
-### 1. 📱 Mobile-First & PC-Friendly UI/UX
-- **Ergonomic Mobile Layout**: Designed for one-handed smartphone use with a fixed **Bottom Navigation Bar** (Leaderboard, Submit Match, Approvals with notification badge, Profile) and large, thumb-friendly touch targets.
-- **Polished Desktop Experience**: Automatically centers inside a sleek `max-width: 850px` container with a top header navigation bar on PC/tablet displays.
-- **Billiard Table Theme**: High-contrast Dark Mode with billiard emerald green (`#10b981`), trophy gold (`#f59e0b`), metallic podium badges (Gold 🥇, Silver 🥈, Bronze 🥉), and smooth card micro-animations.
+- **🏆 All-Time University Ladder:** Live rankings sorted by points (`1000` starting rating, `+20` pts per verified win), complete with a Top-3 Podium showcase and department quick-filters (`CSE`, `BBA`, `EEE`, `ENG`, `LLB`).
+- **🛡️ Peer-to-Peer Anti-Cheat Verification:** Match results submitted by a player remain pending until confirmed by the opponent under their **Approvals** queue.
+- **↩️ 20-Minute Undo Window:** Accidentally rejected a match? Players can reverse a rejection within 20 minutes from their **Recent Decisions** log.
+- **📱 Mobile-First & Low-Bandwidth Optimized:** Designed specifically for one-handed smartphone use beside the pool table, featuring fast load times, automatic Google avatar fallbacks (`photoURL`), and clean CUB Crimson (`#c8102e`) branding.
+- **👤 Student Profiles & Match History:** Tracks each student's locked CUB ID, department, win rate, rank badge, and verified match history.
 
-### 2. 🔐 Authentication & Student ID Onboarding
-- **Google Sign-In Modal**: Simulate authenticating with university Google accounts.
-- **Quick Player Switcher**: Seamlessly switch between test players (`Tanvir Ahmed`, `Mahir Faisal`, `Samira Rahman`, etc.) directly from the header to test opponent verification workflows without reloading.
-- **First-Time Student Onboarding**: Onboarding modal captures Full Name, Unique Student ID (e.g. `261-115-001`), and Department/Batch. Once submitted, **the Student ID is permanently locked** for anti-cheat fair-play tracking.
+---
 
-### 3. 🏆 Live Leaderboard & Recent Matches Feed
-- **Top 3 Visual Podium**: Highlights the top 3 university pool masters with gold crowns and custom avatar rings.
-- **Live Search Filter**: Instant, real-time search filtering by Student Name or Student ID.
-- **Detailed Match Records**: Tracks total points (default 1000), matches played, wins, losses, and win rate %.
-- **Recent Matches Live Feed**: Displays recently verified campus matches with timestamps and point deltas.
+## 🛠️ Tech Stack
 
-### 4. 🛡️ Anti-Cheat Match Verification System
-- **Submit Match**: Select opponents from a searchable dropdown, select outcome (*I Won* or *Opponent Won*), and add optional table notes.
-- **Pending Approvals**: Matches do **not** award points immediately. Instead, they appear in the opponent's **Approvals** tab with a **red notification badge**.
-- **Approve or Dispute**: Opponents can click **Approve** (+20 points for winner, -15 points for loser) or **Dispute / Reject**.
-- **Point Economy**: Automatic point updates upon mutual confirmation.
-
-### 5. 👤 Player Profile & Personal History
-- Full breakdown of personal statistics, win rate progress bar, locked Student ID badge, and historical match logs.
+- **Frontend:** HTML5, CSS3 (Custom CUB Crimson Theme & Responsive Mobile Layout), Vanilla JavaScript (ES6+)
+- **Backend & Auth *(Next Milestone)*:** Firebase Authentication (Google Sign-In) & Cloud Firestore (Real-Time Match Sync)
+- **Hosting:** GitHub Pages
 
 ---
 
@@ -39,15 +30,16 @@ Designed specifically for the Canadian University of Bangladesh (CUB) pool commu
 
 ```
 Uniproject/
-├── index.html        # Semantic HTML5 markup, responsive layouts, modals
-├── style.css         # Modern CSS design system, dark mode, emerald/gold theme
-├── app.js            # State management, LocalStorage persistence, modular logic
+├── index.html        # Semantic HTML5 markup, responsive layouts, modals, CUB Half-Maple Leaf crest
+├── style.css         # Modern CUB Crimson design system, mobile-first responsive styling
+├── app.js            # State management, LocalStorage persistence, modular logic & undo timer
+├── .nojekyll         # Disables Jekyll processing for GitHub Pages static serving
 └── README.md         # Documentation & Firebase migration guide
 ```
 
 ---
 
-## 🚀 How to Run Locally
+## 🚀 Running Locally
 
 Because this project uses pure HTML, CSS, and JavaScript, no `npm install` or compilation step is required!
 
@@ -62,21 +54,11 @@ Then visit `http://localhost:3000` in your browser.
 
 ---
 
-## 🌐 How to Host on GitHub Pages (Zero Config)
+## 🌐 Hosting on GitHub Pages
 
-1. Create a new GitHub repository (e.g., `cub-8ball`).
-2. Push `index.html`, `style.css`, and `app.js` to the `main` branch:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit of CUB 8-Ball app"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/cub-8ball.git
-   git push -u origin main
-   ```
-3. In GitHub, go to **Settings** > **Pages**.
-4. Under **Branch**, select `main` and root `/`, then click **Save**.
-5. Your app is now live at `https://<your-username>.github.io/cub-8ball/`!
+1. In GitHub, go to your repository settings: **Settings** > **Pages**.
+2. Under **Build and deployment** > **Branch**, select `main` and root `/`, then click **Save**.
+3. Your app will be live at `https://safonebepari.github.io/CUB-8-Ball/`!
 
 ---
 
@@ -85,7 +67,6 @@ Then visit `http://localhost:3000` in your browser.
 All database operations in [app.js](file:///home/safone/Documents/Uniproject/app.js) are cleanly separated and marked with explicit `// TODO: Replace with Firebase` comments:
 
 ### 1. Firebase Authentication (`loginWithGoogle`)
-Replace the mock selector in [app.js](file:///home/safone/Documents/Uniproject/app.js) with Firebase Auth:
 ```javascript
 import { getAuth, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 
@@ -119,7 +100,7 @@ await setDoc(doc(db, "players", user.uid), {
 ### 3. Match Submission & Approval (`submitMatch`, `approveMatch`)
 Store match records in a `matches` collection:
 ```javascript
-import { collection, addDoc, runTransaction, doc } from "firebase/firestore";
+import { collection, addDoc, runTransaction, doc, increment } from "firebase/firestore";
 
 // Submit match
 await addDoc(collection(db, "matches"), {

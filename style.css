@@ -176,7 +176,7 @@ svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 16px;
   transform: translateZ(0);
   will-change: transform;
 }
@@ -184,8 +184,9 @@ svg {
 .header-left {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
+  gap: 0.7rem;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .logo-mark {
@@ -327,22 +328,24 @@ svg {
 .desktop-nav {
   display: none;
   align-items: center;
-  gap: 0.25rem;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .nav-btn {
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   font-family: inherit;
-  padding: 0.45rem 0.62rem;
+  padding: 6px 8px;
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   gap: 0.38rem;
   white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -3038,6 +3041,10 @@ input:-webkit-autofill:focus {
    Responsive Breakpoints
    =================================================================== */
 @media (min-width: 768px) {
+  .app-container {
+    max-width: 1280px;
+  }
+
   .desktop-nav {
     display: flex;
   }
@@ -3047,6 +3054,9 @@ input:-webkit-autofill:focus {
   }
 
   .main-body {
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto;
     padding: 1.5rem 1.5rem 2.25rem 1.5rem;
   }
 
@@ -3064,5 +3074,22 @@ input:-webkit-autofill:focus {
 
   .hero-title {
     font-size: 1.55rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 920px) {
+  .nav-btn .nav-icon {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .desktop-nav {
+    gap: 6px;
+  }
+
+  .nav-btn {
+    padding: 8px 12px;
+    font-size: 0.9rem;
   }
 }

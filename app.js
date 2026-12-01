@@ -36,13 +36,15 @@ import {
 
 // Firebase Project Configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyDfwvsTFG5NxWHIR5IuZbbf4EKYCi-BEbE",
+
+  apiKey: "AIzaSyDfwvsTFGSNxWHiR5Iu2bbf4EkYCi-BEbE",
   authDomain: "cub-8-ball.firebaseapp.com",
   projectId: "cub-8-ball",
   storageBucket: "cub-8-ball.firebasestorage.app",
   messagingSenderId: "979043121699",
   appId: "1:979043121699:web:c0137eac6077dc8a5d0f96"
 };
+
 
 // Initialize Firebase Services
 const app = initializeApp(firebaseConfig);

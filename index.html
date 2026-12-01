@@ -114,18 +114,27 @@
           </svg>
           <span>Profile</span>
         </button>
+        <button class="nav-btn nav-btn-admin hidden" data-tab="admin" id="pc-tab-admin">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>Admin</span>
+        </button>
       </nav>
 
       <!-- Auth Header Widget -->
       <div class="header-right" id="header-auth-zone">
         <button id="btn-open-login" class="btn-primary-sm glow-btn">
-          <svg class="google-g-icon" viewBox="0 0 24 24" width="16" height="16">
-            <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/>
-            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
-            <path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3 0-.8.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 12.3 0 15.2s.7 5.5 1.9 7.9l3.7-2.9z"/>
-            <path fill="#34A853" d="M12 23.5c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 17C3.7 20.7 7.5 23.5 12 23.5z"/>
-          </svg>
-          <span>Sign In</span>
+          <span class="google-icon-pill">
+            <svg class="google-g-icon" viewBox="0 0 24 24" width="14" height="14">
+              <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/>
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
+              <path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3 0-.8.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 12.3 0 15.2s.7 5.5 1.9 7.9l3.7-2.9z"/>
+              <path fill="#34A853" d="M12 23.5c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 17C3.7 20.7 7.5 23.5 12 23.5z"/>
+            </svg>
+          </span>
+          <span class="login-label-short">Sign In</span>
+          <span class="login-label-full">Sign In with Google</span>
         </button>
 
         <div id="user-header-pill" class="user-pill hidden" title="Account Settings">
@@ -334,7 +343,7 @@
                   <div class="outcome-icon">🤝</div>
                   <div class="outcome-text">
                     <span class="outcome-title">Opponent Won</span>
-                    <span class="outcome-delta text-red">-15 Points</span>
+                    <span class="outcome-delta text-red">Opponent +20 pts</span>
                   </div>
                   <div class="check-mark">✓</div>
                 </div>
@@ -481,6 +490,72 @@
         </div>
       </section>
 
+      <!-- ================= TAB 5: PROTECTED ADMIN PANEL ================= -->
+      <section id="view-admin" class="view-section">
+        <div class="view-header-card admin-header-card">
+          <div class="header-icon-circle admin-glow">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </div>
+          <div class="view-header-info">
+            <h2 class="view-title">Admin Control Center</h2>
+            <p class="view-subtitle">Protected moderator tools for CUB 8-Ball. Manage pending matches, adjust player points, and reset seasons.</p>
+          </div>
+        </div>
+
+        <!-- Admin Quick Overview -->
+        <div class="admin-summary-grid">
+          <div class="admin-stat-tile">
+            <span class="admin-stat-val text-amber" id="admin-stat-pending">0</span>
+            <span class="admin-stat-lbl">Pending Matches</span>
+          </div>
+          <div class="admin-stat-tile">
+            <span class="admin-stat-val" id="admin-stat-players">0</span>
+            <span class="admin-stat-lbl">Registered Players</span>
+          </div>
+        </div>
+
+        <!-- Section 1: Pending Matches Across Campus -->
+        <div class="section-heading-row" style="margin-top: 1.25rem;">
+          <h3 class="section-heading">All Pending Matches</h3>
+          <span class="sub-counter" id="admin-pending-count">0 pending</span>
+        </div>
+
+        <div id="admin-pending-matches-list" class="approvals-container">
+          <!-- Injected via JS -->
+        </div>
+
+        <!-- Section 2: Player Management & Point Adjustments -->
+        <div class="section-heading-row" style="margin-top: 1.65rem;">
+          <h3 class="section-heading">Player Management</h3>
+          <span class="sub-counter" id="admin-players-count">0 accounts</span>
+        </div>
+
+        <div class="search-input-wrapper" style="margin-bottom: 0.85rem;">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="admin-player-search" class="search-input" placeholder="Filter players by name, ID, or email...">
+        </div>
+
+        <div id="admin-players-list" class="admin-players-container">
+          <!-- Injected via JS -->
+        </div>
+
+        <!-- Section 3: Season Danger Zone -->
+        <div class="admin-danger-card">
+          <div class="admin-danger-info">
+            <h4>Season Reset Control</h4>
+            <p>Reset every registered player's rating back to the 1000 starting points baseline for a fresh semester.</p>
+          </div>
+          <button type="button" id="btn-admin-reset-season" class="btn-danger-solid">
+            Reset Season Points (1000 pts)
+          </button>
+        </div>
+      </section>
+
     </main>
 
     <!-- Fixed Mobile Bottom Navigation Bar -->
@@ -528,6 +603,15 @@
         </div>
         <span class="m-label">Profile</span>
       </button>
+
+      <button class="m-nav-item m-nav-admin hidden" data-tab="admin" id="m-tab-admin">
+        <div class="m-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <span class="m-label">Admin</span>
+      </button>
     </nav>
 
   </div> <!-- End App Container -->
@@ -535,36 +619,26 @@
   <!-- ================= MODAL 1: AUTH / LOGIN MODAL ================= -->
   <div class="modal-backdrop hidden" id="modal-login">
     <div class="modal-card">
-      <button class="modal-close-btn" id="btn-close-login">✕</button>
+      <button type="button" class="modal-close-btn" id="btn-close-login">✕</button>
 
       <div class="modal-brand">
         <div class="ball-eight lg"><span>8</span></div>
         <h2 class="modal-title">CUB 8-Ball Portal</h2>
-        <p class="modal-subtitle">Canadian University of Bangladesh Pool League</p>
+        <p class="modal-subtitle">Canadian University of Bangladesh Pool Ladder</p>
       </div>
 
       <div class="modal-body-section">
-        <p class="login-instruction">Sign in with your University Google account to record matches, track ranking points, and verify scores.</p>
+        <p class="login-instruction">Sign in with your Google account to record ranked matches, verify scores, and climb the official CUB leaderboard.</p>
 
-        <!-- Mock Switcher for pair-testing player flow -->
         <div class="mock-login-box">
-          <label class="form-label text-dim">Quick Test Login (Simulate Google User):</label>
-          <div class="user-select-list" id="mock-users-picker">
-            <!-- Injected via JS -->
-          </div>
-
-          <div class="divider-text">
-            <span>OR TEST ONBOARDING</span>
-          </div>
-
-          <button class="btn-google-sign" id="btn-simulate-new-google">
+          <button type="button" class="btn-google-sign" id="btn-google-signin-modal">
             <svg class="google-g-icon" viewBox="0 0 24 24" width="20" height="20">
               <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/>
               <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
               <path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3 0-.8.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 12.3 0 15.2s.7 5.5 1.9 7.9l3.7-2.9z"/>
               <path fill="#34A853" d="M12 23.5c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 17C3.7 20.7 7.5 23.5 12 23.5z"/>
             </svg>
-            <span>Continue with Google (New Student)</span>
+            <span>Sign In with Google</span>
           </button>
         </div>
       </div>
@@ -574,11 +648,11 @@
   <!-- ================= MODAL 2: ONBOARDING MODAL ================= -->
   <div class="modal-backdrop hidden" id="modal-onboarding">
     <div class="modal-card">
-      <button type="button" class="modal-back-btn" id="btn-back-onboarding" onclick="document.getElementById('modal-onboarding').classList.add('hidden'); document.getElementById('modal-login').classList.remove('hidden');">← Back</button>
+      <button type="button" class="modal-back-btn" id="btn-back-onboarding">← Cancel</button>
       <div class="modal-brand">
         <div class="avatar-large" id="onboard-google-avatar">👤</div>
         <h2 class="modal-title">Complete Student Profile</h2>
-        <p class="modal-subtitle">Welcome! Set up your CUB official pool registration.</p>
+        <p class="modal-subtitle">Welcome! Set up your official CUB pool ladder registration.</p>
       </div>
 
       <form id="onboarding-form" class="modal-form">
@@ -589,7 +663,7 @@
 
         <div class="form-group">
           <label for="onboard-student-id" class="form-label">
-            Unique Student ID <span class="required-star">*</span>
+            CUB Student ID <span class="required-star">*</span>
           </label>
           <input 
             type="text" 
@@ -604,11 +678,18 @@
         </div>
 
         <div class="form-group">
-          <label for="onboard-dept" class="form-label">Department / Batch <span class="required-star">*</span></label>
-          <input type="text" id="onboard-dept" class="form-control" placeholder="e.g. CSE - Batch 26" required>
+          <label for="onboard-dept" class="form-label">Department <span class="required-star">*</span></label>
+          <select id="onboard-dept" class="form-control" required>
+            <option value="" disabled selected>Select Department...</option>
+            <option value="CSE">CSE</option>
+            <option value="BBA">BBA</option>
+            <option value="EEE">EEE</option>
+            <option value="ENG">ENG</option>
+            <option value="LLB">LLB</option>
+          </select>
         </div>
 
-        <button type="submit" class="btn-primary btn-block glow-btn-emerald">
+        <button type="submit" id="btn-save-onboarding" class="btn-primary btn-block glow-btn-emerald">
           Complete Registration &amp; Play
         </button>
       </form>
@@ -618,7 +699,7 @@
   <!-- Toast Notification Box -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- App Logic -->
-  <script src="app.js"></script>
+  <!-- App Logic (ES Module with Firebase v13.4.0) -->
+  <script type="module" src="app.js"></script>
 </body>
 </html>

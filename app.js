@@ -1,367 +1,396 @@
 /**
  * ===================================================================
  * CUB 8-Ball - University 8-Ball Pool Ranking System
- * Pure Vanilla JavaScript (Zero build tools, GitHub Pages Ready)
- * 
- * Code Architecture:
- * - Local state management backed by LocalStorage for easy prototype demo
- * - Fully modularized functions with clear Firebase TODO comments:
- *     loginWithGoogle()
- *     saveStudentProfile()
- *     submitMatch()
- *     approveMatch()
- *     rejectMatch()
+ * Real-Time Firebase Authentication + Cloud Firestore (ES Module CDN v13.4.0)
  * ===================================================================
  */
 
-// Initial Seed Data (Used on first run or when reset is triggered)
-const INITIAL_PLAYERS = [
-  {
-    uid: "player-101",
-    email: "tanvir.261@cub.edu.bd",
-    name: "Tanvir Ahmed",
-    studentId: "261-115-001",
-    department: "CSE - Batch 26",
-    points: 1140,
-    matchesPlayed: 9,
-    wins: 7,
-    losses: 2,
-    avatar: "TA",
-    profileLocked: true,
-    joinedAt: "2026-10-10T12:00:00Z"
-  },
-  {
-    uid: "player-102",
-    email: "mahir.261@cub.edu.bd",
-    name: "Mahir Faisal",
-    studentId: "261-115-042",
-    department: "CSE - Batch 26",
-    points: 1085,
-    matchesPlayed: 8,
-    wins: 5,
-    losses: 3,
-    avatar: "MF",
-    profileLocked: true,
-    joinedAt: "2026-10-12T14:30:00Z"
-  },
-  {
-    uid: "player-103",
-    email: "samira.bba@cub.edu.bd",
-    name: "Samira Rahman",
-    studentId: "253-112-019",
-    department: "BBA - Batch 25",
-    points: 1060,
-    matchesPlayed: 6,
-    wins: 4,
-    losses: 2,
-    avatar: "SR",
-    profileLocked: true,
-    joinedAt: "2026-10-15T09:15:00Z"
-  },
-  {
-    uid: "player-104",
-    email: "ashikur.eee@cub.edu.bd",
-    name: "Ashikur Rahman",
-    studentId: "262-118-007",
-    department: "EEE - Batch 26",
-    points: 1020,
-    matchesPlayed: 5,
-    wins: 3,
-    losses: 2,
-    avatar: "AR",
-    profileLocked: true,
-    joinedAt: "2026-10-18T16:00:00Z"
-  },
-  {
-    uid: "player-105",
-    email: "nusrat.eng@cub.edu.bd",
-    name: "Nusrat Jahan",
-    studentId: "261-114-023",
-    department: "English - Batch 26",
-    points: 985,
-    matchesPlayed: 5,
-    wins: 2,
-    losses: 3,
-    avatar: "NJ",
-    profileLocked: true,
-    joinedAt: "2026-10-20T11:45:00Z"
-  },
-  {
-    uid: "player-106",
-    email: "sakib.bba@cub.edu.bd",
-    name: "Sakib Al Hasan",
-    studentId: "263-112-088",
-    department: "BBA - Batch 26",
-    points: 940,
-    matchesPlayed: 4,
-    wins: 1,
-    losses: 3,
-    avatar: "SH",
-    profileLocked: true,
-    joinedAt: "2026-10-22T15:20:00Z"
-  }
-];
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  deleteField,
+  query,
+  orderBy,
+  where,
+  onSnapshot,
+  runTransaction,
+  writeBatch,
+  increment,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-const INITIAL_MATCHES = [
-  {
-    id: "match-001",
-    submitterUid: "player-101",
-    submitterName: "Tanvir Ahmed",
-    submitterStudentId: "261-115-001",
-    opponentUid: "player-102",
-    opponentName: "Mahir Faisal",
-    opponentStudentId: "261-115-042",
-    claimedWinnerUid: "player-101", // Tanvir claimed he won
-    status: "APPROVED", // PENDING | REJECTING | APPROVED | REJECTED
-    pointsWon: 20,
-    pointsLost: 15,
-    notes: "CUB Student Lounge Table 1 • Fast run-out",
-    createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-    approvedAt: new Date(Date.now() - 3600000 * 4.8).toISOString()
-  },
-  {
-    id: "match-002",
-    submitterUid: "player-103",
-    submitterName: "Samira Rahman",
-    submitterStudentId: "253-112-019",
-    opponentUid: "player-105",
-    opponentName: "Nusrat Jahan",
-    opponentStudentId: "261-114-023",
-    claimedWinnerUid: "player-103",
-    status: "APPROVED",
-    pointsWon: 20,
-    pointsLost: 15,
-    notes: "Corner pocket bank shot victory",
-    createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-    approvedAt: new Date(Date.now() - 3600000 * 23.5).toISOString()
-  },
-  {
-    id: "match-003",
-    submitterUid: "player-102",
-    submitterName: "Mahir Faisal",
-    submitterStudentId: "261-115-042",
-    opponentUid: "player-101", // Waiting for Tanvir to approve!
-    opponentName: "Tanvir Ahmed",
-    opponentStudentId: "261-115-001",
-    claimedWinnerUid: "player-102", // Mahir claimed he won against Tanvir
-    status: "PENDING",
-    pointsWon: 20,
-    pointsLost: 15,
-    notes: "Table 2 rematch thriller",
-    createdAt: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-    approvedAt: null
-  }
-];
-
-// App State Keys
-const STORAGE_KEYS = {
-  PLAYERS: "cub_8ball_players_v1",
-  MATCHES: "cub_8ball_matches_v1",
-  CURRENT_USER_UID: "cub_8ball_current_uid_v1"
+// Firebase Project Configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyDfwvsTFG5NxWHIR5IuZbbf4EKYCi-BEbE",
+  authDomain: "cub-8-ball.firebaseapp.com",
+  projectId: "cub-8-ball",
+  storageBucket: "cub-8-ball.firebasestorage.app",
+  messagingSenderId: "979043121699",
+  appId: "1:979043121699:web:c0137eac6077dc8a5d0f96"
 };
 
-const REJECT_GRACE_PERIOD_MS = 20 * 60 * 1000;
-let rejectionTimerId = null;
+// Initialize Firebase Services
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
 
-// Global in-memory state
-let AppState = {
+const ADMIN_EMAIL = "safonebepari@gmail.com";
+const REJECT_GRACE_PERIOD_MS = 20 * 60 * 1000;
+
+let rejectionTimerId = null;
+let unsubscribeUsers = null;
+let unsubscribeMatches = null;
+const finalizingMatchIds = new Set();
+
+let pendingOnboardingData = null;
+
+// Global In-Memory Reactive State (synced via Firestore onSnapshot)
+const AppState = {
   players: [],
   matches: [],
+  authUser: null,
   currentUser: null,
   activeTab: "leaderboard",
-  activeDept: "ALL"
+  activeDept: "ALL",
+  usersLoaded: false,
+  matchesLoaded: false
 };
 
 /* ===================================================================
-   State Initialization & LocalStorage Helpers
+   Role & Normalization Helpers
    =================================================================== */
 
-function initStore() {
-  const storedPlayers = localStorage.getItem(STORAGE_KEYS.PLAYERS);
-  const storedMatches = localStorage.getItem(STORAGE_KEYS.MATCHES);
-  const storedUid = localStorage.getItem(STORAGE_KEYS.CURRENT_USER_UID);
-
-  if (storedPlayers) {
-    try {
-      AppState.players = JSON.parse(storedPlayers);
-    } catch (e) {
-      AppState.players = [...INITIAL_PLAYERS];
-    }
-  } else {
-    AppState.players = [...INITIAL_PLAYERS];
-    persistPlayers();
-  }
-
-  if (storedMatches) {
-    try {
-      AppState.matches = JSON.parse(storedMatches);
-    } catch (e) {
-      AppState.matches = [...INITIAL_MATCHES];
-    }
-  } else {
-    AppState.matches = [...INITIAL_MATCHES];
-    persistMatches();
-  }
-
-  // Finalize any REJECTING matches whose 20-minute grace period already expired
-  finalizeExpiredRejections();
-
-  // Load active player or default to Tanvir (first user for easy testing)
-  if (storedUid) {
-    AppState.currentUser = AppState.players.find(p => p.uid === storedUid) || null;
-  }
-  if (!AppState.currentUser && AppState.players.length > 0) {
-    AppState.currentUser = AppState.players[0]; // Default logged-in user
-    localStorage.setItem(STORAGE_KEYS.CURRENT_USER_UID, AppState.currentUser.uid);
-  }
+function isAdmin() {
+  const email = (AppState.currentUser?.email || AppState.authUser?.email || "").toLowerCase();
+  return email === ADMIN_EMAIL;
 }
 
-function persistPlayers() {
-  localStorage.setItem(STORAGE_KEYS.PLAYERS, JSON.stringify(AppState.players));
+function toMillis(ts) {
+  if (!ts) return Date.now();
+  if (typeof ts === "number") return ts;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (typeof ts.toDate === "function") return ts.toDate().getTime();
+  const parsed = new Date(ts).getTime();
+  return Number.isNaN(parsed) ? Date.now() : parsed;
 }
 
-function persistMatches() {
-  localStorage.setItem(STORAGE_KEYS.MATCHES, JSON.stringify(AppState.matches));
+function toDateObj(ts) {
+  return new Date(toMillis(ts));
 }
 
-function resetDemoData() {
-  if (confirm("Reset all players, points, and matches back to original demo values?")) {
-    localStorage.removeItem(STORAGE_KEYS.PLAYERS);
-    localStorage.removeItem(STORAGE_KEYS.MATCHES);
-    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER_UID);
-    AppState.players = JSON.parse(JSON.stringify(INITIAL_PLAYERS));
-    AppState.matches = JSON.parse(JSON.stringify(INITIAL_MATCHES));
-    AppState.currentUser = AppState.players[0];
-    persistPlayers();
-    persistMatches();
-    localStorage.setItem(STORAGE_KEYS.CURRENT_USER_UID, AppState.currentUser.uid);
-    renderApp();
-    showToast("Demo data successfully restored to defaults", "success");
+function normalizeMatchStatus(status) {
+  return (status || "pending").toLowerCase();
+}
+
+function getSubmitterId(match) {
+  return match.submittedBy || match.submitterUid;
+}
+
+function getOpponentId(match) {
+  return match.opponentId || match.opponentUid;
+}
+
+function getWinnerId(match) {
+  return match.winnerId || match.claimedWinnerUid;
+}
+
+function getLoserId(match) {
+  if (match.loserId) return match.loserId;
+  const winnerId = getWinnerId(match);
+  const subId = getSubmitterId(match);
+  const oppId = getOpponentId(match);
+  return winnerId === subId ? oppId : subId;
+}
+
+function getPlayerById(uid) {
+  return AppState.players.find(p => p.uid === uid) || null;
+}
+
+function getMatchesPlayed(player) {
+  if (typeof player?.matchesPlayed === "number") return player.matchesPlayed;
+  return (player?.wins || 0) + (player?.losses || 0);
+}
+
+/* ===================================================================
+   Real-Time Firestore Listeners
+   =================================================================== */
+
+function startFirestoreListeners() {
+  if (!unsubscribeUsers) {
+    const usersQuery = query(collection(db, "users"), orderBy("points", "desc"));
+    unsubscribeUsers = onSnapshot(
+      usersQuery,
+      (snapshot) => {
+        AppState.players = snapshot.docs.map(docSnap => {
+          const data = docSnap.data();
+          return {
+            uid: docSnap.id,
+            ...data,
+            points: typeof data.points === "number" ? data.points : 1000,
+            wins: data.wins || 0,
+            losses: data.losses || 0,
+            matchesPlayed: typeof data.matchesPlayed === "number" ? data.matchesPlayed : (data.wins || 0) + (data.losses || 0)
+          };
+        });
+        AppState.usersLoaded = true;
+
+        // Keep currentUser synced with real-time snapshot
+        if (AppState.authUser) {
+          const updatedProfile = AppState.players.find(p => p.uid === AppState.authUser.uid);
+          if (updatedProfile) {
+            AppState.currentUser = updatedProfile;
+          } else if (AppState.currentUser && AppState.currentUser.uid === AppState.authUser.uid) {
+            // Account was deleted/removed by admin
+            AppState.currentUser = null;
+            showToast("Your account profile is no longer on the leaderboard.", "warning");
+          }
+        }
+
+        renderApp();
+      },
+      (error) => {
+        console.error("Firestore users listener error:", error);
+        showToast("Unable to sync leaderboard in real time.", "error");
+      }
+    );
+  }
+
+  if (!unsubscribeMatches) {
+    const matchesQuery = query(collection(db, "matches"), orderBy("createdAt", "desc"));
+    unsubscribeMatches = onSnapshot(
+      matchesQuery,
+      (snapshot) => {
+        AppState.matches = snapshot.docs.map(docSnap => ({
+          id: docSnap.id,
+          ...docSnap.data()
+        }));
+        AppState.matchesLoaded = true;
+        finalizeExpiredRejections();
+        renderApp();
+      },
+      (error) => {
+        console.error("Firestore matches listener error:", error);
+        showToast("Unable to sync match feed in real time.", "error");
+      }
+    );
   }
 }
 
 /* ===================================================================
-   FIREBASE INTEGRATION READY API FUNCTIONS
-   (All database mutations wrapped with clear TODO markers)
+   Firebase Authentication & Student Onboarding
    =================================================================== */
 
-/**
- * 1. Google Authentication & Login
- * // TODO: Replace with Firebase Auth:
- * // import { getAuth, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
- * // const auth = getAuth();
- * // const provider = new GoogleAuthProvider();
- * // const result = await signInWithPopup(auth, provider);
- * // const user = result.user; // includes user.uid, user.email, user.displayName, user.photoURL
- */
-async function loginWithGoogle(mockUid, googleUser = null) {
-  // When mockUid is passed, switch to that existing mock player
-  if (mockUid) {
-    const existingPlayer = AppState.players.find(p => p.uid === mockUid);
-    if (existingPlayer) {
-      if (googleUser?.photoURL) {
-        existingPlayer.photoURL = googleUser.photoURL;
-        persistPlayers();
-      }
-      AppState.currentUser = existingPlayer;
-      localStorage.setItem(STORAGE_KEYS.CURRENT_USER_UID, existingPlayer.uid);
-      closeModal("modal-login");
-      renderApp();
-      showToast(`Welcome back, ${existingPlayer.name}!`, "success");
-      return existingPlayer;
-    }
-  }
+function initAuthListener() {
+  onAuthStateChanged(auth, async (fbUser) => {
+    AppState.authUser = fbUser;
 
-  // If testing new Google User login flow (simulates first-time sign-in):
-  const mockNewUid = googleUser?.uid || ("google-" + Math.floor(1000 + Math.random() * 9000));
-  const mockEmail = googleUser?.email || `student.${mockNewUid}@cub.edu.bd`;
-  const mockName = googleUser?.displayName || googleUser?.name || "";
-  const mockPhotoURL = googleUser?.photoURL || null;
-  
-  // Prompt onboarding
-  closeModal("modal-login");
-  openOnboardingModal({
-    uid: mockNewUid,
-    email: mockEmail,
-    name: mockName,
-    photoURL: mockPhotoURL
+    if (!fbUser) {
+      AppState.currentUser = null;
+      pendingOnboardingData = null;
+      closeModal("modal-onboarding");
+      if (AppState.activeTab === "admin") {
+        switchTab("leaderboard");
+      } else {
+        renderApp();
+      }
+      return;
+    }
+
+    try {
+      const userRef = doc(db, "users", fbUser.uid);
+      const userSnap = await getDoc(userRef);
+
+      if (userSnap.exists()) {
+        const data = userSnap.data();
+        const expectedRole = fbUser.email === ADMIN_EMAIL ? "admin" : (data.role || "player");
+
+        // Sync latest Google photoURL / role if changed
+        const updates = {};
+        if (fbUser.photoURL && data.photoURL !== fbUser.photoURL) {
+          updates.photoURL = fbUser.photoURL;
+        }
+        if (fbUser.email === ADMIN_EMAIL && data.role !== "admin") {
+          updates.role = "admin";
+        }
+        if (Object.keys(updates).length > 0) {
+          updateDoc(userRef, updates).catch(err => console.warn("Profile metadata sync skipped:", err));
+        }
+
+        AppState.currentUser = {
+          uid: userSnap.id,
+          ...data,
+          photoURL: fbUser.photoURL || data.photoURL || null,
+          role: expectedRole
+        };
+
+        closeModal("modal-login");
+        closeModal("modal-onboarding");
+        renderApp();
+      } else {
+        // First-time Google sign-in -> show lightweight onboarding modal
+        AppState.currentUser = null;
+        closeModal("modal-login");
+        openOnboardingModal({
+          uid: fbUser.uid,
+          email: fbUser.email || "",
+          name: fbUser.displayName || "",
+          photoURL: fbUser.photoURL || null
+        });
+        renderApp();
+      }
+    } catch (err) {
+      console.error("Auth profile lookup failed:", err);
+      showToast("Error loading your student profile. Please try again.", "error");
+    }
   });
 }
 
-/**
- * 2. Save Student Profile & Lock Student ID
- * // TODO: Replace with Firestore:
- * // import { doc, setDoc, getFirestore } from "firebase/firestore";
- * // const db = getFirestore();
- * // await setDoc(doc(db, "players", uid), newPlayerDoc);
- */
+async function signInWithGoogle() {
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    const fbUser = result.user;
+    closeModal("modal-login");
+
+    // Check if returning user so we can greet them right away
+    const userSnap = await getDoc(doc(db, "users", fbUser.uid));
+    if (userSnap.exists()) {
+      showToast(`Welcome back, ${userSnap.data().name || fbUser.displayName || "Player"}!`, "success");
+    }
+    return fbUser;
+  } catch (err) {
+    console.error("Google Sign-In error:", err);
+    if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") {
+      showToast("Google sign-in cancelled.", "info");
+    } else if (err.code === "auth/popup-blocked") {
+      showToast("Pop-up blocked by browser. Please allow pop-ups to sign in with Google.", "error");
+    } else {
+      showToast(`Sign-in failed: ${err.message}`, "error");
+    }
+    return null;
+  }
+}
+
 async function saveStudentProfile(profileData) {
   const { uid, email, name, studentId, department, photoURL } = profileData;
 
-  // Validation: Check duplicate student ID
-  const duplicate = AppState.players.find(
-    p => p.studentId.trim().toLowerCase() === studentId.trim().toLowerCase() && p.uid !== uid
-  );
-  if (duplicate) {
-    showToast(`Student ID ${studentId} is already registered to ${duplicate.name}!`, "error");
+  if (!auth.currentUser || auth.currentUser.uid !== uid) {
+    showToast("Authentication session expired. Please sign in again.", "error");
     return false;
   }
 
-  let player = AppState.players.find(p => p.uid === uid);
-  const initials = name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "8B";
+  const normalizedId = studentId.trim();
 
-  if (!player) {
-    player = {
-      uid,
-      email: email || `${studentId.replace(/-/g, "")}@cub.edu.bd`,
-      name,
-      studentId,
-      department,
-      points: 1000, // Default starting points
-      matchesPlayed: 0,
-      wins: 0,
-      losses: 0,
-      avatar: initials,
-      photoURL: photoURL || null,
-      profileLocked: true, // Permanent lock once saved
-      joinedAt: new Date().toISOString()
-    };
-    AppState.players.push(player);
-  } else {
-    // Update existing (Student ID remains locked if already set)
-    player.name = name;
-    if (!player.profileLocked) {
-      player.studentId = studentId;
-      player.profileLocked = true;
-    }
-    player.department = department;
-    player.avatar = initials;
-    if (photoURL !== undefined) {
-      player.photoURL = photoURL;
-    }
+  // Check duplicate Student ID across current players and Firestore
+  const localDup = AppState.players.find(
+    p => (p.studentId || "").trim().toLowerCase() === normalizedId.toLowerCase() && p.uid !== uid
+  );
+  if (localDup) {
+    showToast(`Student ID ${normalizedId} is already registered to ${localDup.name}!`, "error");
+    return false;
   }
 
-  AppState.currentUser = player;
-  localStorage.setItem(STORAGE_KEYS.CURRENT_USER_UID, player.uid);
-  persistPlayers();
+  const saveBtn = document.getElementById("btn-save-onboarding");
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Creating Profile...";
+  }
 
-  closeModal("modal-onboarding");
-  renderApp();
-  showToast(`Profile created! Welcome to CUB 8-Ball, ${player.name}!`, "success");
-  return true;
+  try {
+    const dupQuery = query(collection(db, "users"), where("studentId", "==", normalizedId));
+    const dupSnap = await getDocs(dupQuery);
+    const conflictingDoc = dupSnap.docs.find(d => d.id !== uid);
+    if (conflictingDoc) {
+      showToast(`Student ID ${normalizedId} is already registered!`, "error");
+      return false;
+    }
+
+    const initials = name.trim().split(/\s+/).map(n => n[0]).join("").substring(0, 2).toUpperCase() || "8B";
+    const userRole = email === ADMIN_EMAIL ? "admin" : "player";
+
+    const newUserDoc = {
+      uid,
+      name: name.trim(),
+      studentId: normalizedId,
+      department,
+      points: 1000,
+      wins: 0,
+      losses: 0,
+      matchesPlayed: 0,
+      photoURL: photoURL || null,
+      email,
+      role: userRole,
+      avatar: initials,
+      profileLocked: true,
+      createdAt: serverTimestamp()
+    };
+
+    await setDoc(doc(db, "users", uid), newUserDoc);
+
+    AppState.currentUser = {
+      ...newUserDoc,
+      createdAt: new Date().toISOString()
+    };
+    pendingOnboardingData = null;
+
+    closeModal("modal-onboarding");
+    renderApp();
+    showToast(`Profile created! Welcome to CUB 8-Ball, ${newUserDoc.name}!`, "success");
+    return true;
+  } catch (err) {
+    console.error("Failed to save student profile:", err);
+    showToast("Could not save profile. Please check your connection and try again.", "error");
+    return false;
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Complete Registration & Play";
+    }
+  }
 }
 
-/**
- * 3. Submit Match (Anti-Cheat: Pending Approval)
- * // TODO: Replace with Firestore:
- * // import { collection, addDoc } from "firebase/firestore";
- * // await addDoc(collection(db, "matches"), newMatchPayload);
- */
+async function logoutUser() {
+  try {
+    await signOut(auth);
+    AppState.currentUser = null;
+    AppState.authUser = null;
+    if (AppState.activeTab === "admin") {
+      switchTab("leaderboard");
+    } else {
+      renderApp();
+    }
+    showToast("You have been signed out.", "info");
+  } catch (err) {
+    console.error("Sign out error:", err);
+    showToast("Failed to sign out. Please try again.", "error");
+  }
+}
+
+/* ===================================================================
+   Match Submission & Peer-to-Peer Verification (Firestore)
+   =================================================================== */
+
 async function submitMatch(matchData) {
   const { opponentId, matchOutcome, notes } = matchData;
 
   if (!AppState.currentUser) {
-    showToast("Please sign in first to submit a match result.", "error");
+    showToast("Please sign in with Google before submitting a match.", "error");
     openLoginModal();
     return false;
   }
@@ -376,15 +405,15 @@ async function submitMatch(matchData) {
     return false;
   }
 
-  const opponent = AppState.players.find(p => p.uid === opponentId);
+  const opponent = getPlayerById(opponentId);
   if (!opponent) {
     showToast("Selected opponent not found.", "error");
     return false;
   }
 
-  const claimedWinnerUid = matchOutcome === "I_WON" ? AppState.currentUser.uid : opponent.uid;
+  const winner = matchOutcome === "I_WON" ? AppState.currentUser : opponent;
+  const loser = matchOutcome === "I_WON" ? opponent : AppState.currentUser;
 
-  // Visual loading feedback on Submit Button
   const submitBtn = document.getElementById("btn-submit-match");
   let originalBtnHTML = "";
   if (submitBtn) {
@@ -397,199 +426,245 @@ async function submitMatch(matchData) {
     `;
   }
 
-  // Brief tactile pause for natural feel before state save & view transition
-  await new Promise(resolve => setTimeout(resolve, 350));
+  try {
+    const newMatchPayload = {
+      winnerId: winner.uid,
+      loserId: loser.uid,
+      opponentId: opponent.uid,
+      submittedBy: AppState.currentUser.uid,
+      status: "pending",
+      createdAt: serverTimestamp(),
+      // Denormalized display metadata
+      submitterName: AppState.currentUser.name,
+      submitterStudentId: AppState.currentUser.studentId,
+      opponentName: opponent.name,
+      opponentStudentId: opponent.studentId,
+      winnerName: winner.name,
+      loserName: loser.name,
+      notes: notes || "Friendly campus game",
+      approvedAt: null
+    };
 
-  const newMatch = {
-    id: "match-" + Date.now(),
-    submitterUid: AppState.currentUser.uid,
-    submitterName: AppState.currentUser.name,
-    submitterStudentId: AppState.currentUser.studentId,
-    opponentUid: opponent.uid,
-    opponentName: opponent.name,
-    opponentStudentId: opponent.studentId,
-    claimedWinnerUid,
-    status: "PENDING", // Matches require opponent verification before points count
-    pointsWon: 20,
-    pointsLost: 15,
-    notes: notes || "Friendly campus game",
-    createdAt: new Date().toISOString(),
-    approvedAt: null
-  };
+    await addDoc(collection(db, "matches"), newMatchPayload);
 
-  AppState.matches.unshift(newMatch);
-  persistMatches();
+    showToast(`Match sent to ${opponent.name} for approval!`, "success");
 
-  showToast(`Match submitted! Sent to ${opponent.name} for verification.`, "success");
+    const form = document.getElementById("match-submit-form");
+    if (form) form.reset();
+    clearSelectedOpponent();
 
-  // Restore button state
-  if (submitBtn) {
-    submitBtn.classList.remove("is-submitting");
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = originalBtnHTML;
+    updateBadgeCounters();
+    switchTab("approvals");
+    setApprovalsSubView("sent");
+    return true;
+  } catch (err) {
+    console.error("Failed to submit match:", err);
+    showToast("Failed to submit match. Please try again.", "error");
+    return false;
+  } finally {
+    if (submitBtn) {
+      submitBtn.classList.remove("is-submitting");
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnHTML;
+    }
   }
-
-  // Reset form & view
-  const form = document.getElementById("match-submit-form");
-  if (form) form.reset();
-  clearSelectedOpponent();
-  
-  // Update badge counters immediately
-  updateBadgeCounters();
-
-  // Switch to approvals tab and open 'Sent by Me' so submitter sees their match immediately
-  switchTab("approvals");
-  setApprovalsSubView("sent");
-  return true;
 }
 
 /**
- * 4. Approve Match (Anti-Cheat: Automatic Point Updates +20 / -15)
- * // TODO: Replace with Firestore Transaction / Cloud Function:
- * // Run transaction to update match status = 'APPROVED'
- * // and atomic increment winner points (+20) and decrement loser points (-15)
+ * Approve Match via Firestore Transaction
+ * Winner: +20 points, +1 win (+1 matchesPlayed)
+ * Loser: +1 loss (+1 matchesPlayed)
  */
 async function approveMatch(matchId) {
-  const match = AppState.matches.find(m => m.id === matchId);
-  if (!match) {
+  if (!AppState.currentUser) {
+    showToast("Please sign in with Google to approve matches.", "error");
+    openLoginModal();
+    return false;
+  }
+
+  const localMatch = AppState.matches.find(m => m.id === matchId);
+  if (!localMatch) {
     showToast("Match record not found.", "error");
     return false;
   }
 
-  if (match.status !== "PENDING") {
-    showToast(`Match is already ${match.status.toLowerCase()}.`, "warning");
-    return false;
-  }
-
-  // Only the designated opponent (or admin) can approve
-  if (AppState.currentUser && match.opponentUid !== AppState.currentUser.uid) {
+  const opponentId = getOpponentId(localMatch);
+  if (opponentId !== AppState.currentUser.uid && !isAdmin()) {
     showToast("Only the opposing player can verify this match.", "error");
     return false;
   }
 
-  // Mark approved
-  match.status = "APPROVED";
-  match.approvedAt = new Date().toISOString();
+  try {
+    await runTransaction(db, async (transaction) => {
+      const matchRef = doc(db, "matches", matchId);
+      const matchSnap = await transaction.get(matchRef);
 
-  // Determine winner and loser
-  const winnerUid = match.claimedWinnerUid;
-  const loserUid = (winnerUid === match.submitterUid) ? match.opponentUid : match.submitterUid;
+      if (!matchSnap.exists()) {
+        throw new Error("Match record no longer exists.");
+      }
 
-  const winner = AppState.players.find(p => p.uid === winnerUid);
-  const loser = AppState.players.find(p => p.uid === loserUid);
+      const data = matchSnap.data();
+      const status = normalizeMatchStatus(data.status);
+      if (status !== "pending") {
+        throw new Error(`Match is already ${status}.`);
+      }
 
-  if (winner) {
-    winner.points = (winner.points || 1000) + 20;
-    winner.wins = (winner.wins || 0) + 1;
-    winner.matchesPlayed = (winner.matchesPlayed || 0) + 1;
+      const winnerId = getWinnerId(data);
+      const loserId = getLoserId(data);
+      const winnerRef = doc(db, "users", winnerId);
+      const loserRef = doc(db, "users", loserId);
+
+      // Firestore transactions require all reads before writes
+      const winnerSnap = await transaction.get(winnerRef);
+      const loserSnap = await transaction.get(loserRef);
+
+      transaction.update(matchRef, {
+        status: "approved",
+        approvedAt: serverTimestamp(),
+        approvedBy: AppState.currentUser.uid
+      });
+
+      if (winnerSnap.exists()) {
+        transaction.update(winnerRef, {
+          points: increment(20),
+          wins: increment(1),
+          matchesPlayed: increment(1)
+        });
+      }
+
+      if (loserSnap.exists()) {
+        transaction.update(loserRef, {
+          losses: increment(1),
+          matchesPlayed: increment(1)
+        });
+      }
+    });
+
+    showToast("Match approved! Winner awarded +20 pts.", "success");
+    return true;
+  } catch (err) {
+    console.error("Approve match transaction failed:", err);
+    showToast(err.message || "Could not approve match.", "error");
+    return false;
   }
-
-  if (loser) {
-    // Avoid dropping below zero
-    loser.points = Math.max(0, (loser.points || 1000) - 15);
-    loser.losses = (loser.losses || 0) + 1;
-    loser.matchesPlayed = (loser.matchesPlayed || 0) + 1;
-  }
-
-  persistMatches();
-  persistPlayers();
-
-  renderApp();
-  showToast("Match approved! Points updated (+20 / -15).", "success");
-  return true;
 }
 
 /**
- * 5. Reject Match (Anti-Cheat: Disputed Match with 20-Minute Undo Grace Period)
- * // TODO: Replace with Firestore:
- * // await updateDoc(doc(db, "matches", matchId), {
- * //   status: 'REJECTING',
- * //   rejectExpiresAt: Date.now() + 20 * 60 * 1000
- * // });
+ * Reject Match with 20-Minute Undo Grace Period
  */
 async function rejectMatch(matchId) {
+  if (!AppState.currentUser) {
+    showToast("Please sign in with Google first.", "error");
+    openLoginModal();
+    return false;
+  }
+
   const match = AppState.matches.find(m => m.id === matchId);
   if (!match) return false;
 
-  if (match.opponentUid !== AppState.currentUser?.uid) {
+  if (getOpponentId(match) !== AppState.currentUser.uid) {
     showToast("Only the opposing player can reject this match.", "error");
     return false;
   }
 
-  if (match.status !== "PENDING") {
-    showToast(`Match is already ${match.status.toLowerCase()}.`, "warning");
+  if (normalizeMatchStatus(match.status) !== "pending") {
+    showToast(`Match is already ${normalizeMatchStatus(match.status)}.`, "warning");
     return false;
   }
 
-  match.status = "REJECTING";
-  match.rejectExpiresAt = Date.now() + REJECT_GRACE_PERIOD_MS;
-  persistMatches();
-  renderApp();
-  showToast("Match marked for rejection. You have 20 minutes to undo.", "warning");
-  return true;
+  try {
+    await updateDoc(doc(db, "matches", matchId), {
+      status: "rejecting",
+      rejectExpiresAt: Date.now() + REJECT_GRACE_PERIOD_MS,
+      rejectedBy: AppState.currentUser.uid
+    });
+    showToast("Match marked for rejection. You have 20 minutes to undo.", "warning");
+    return true;
+  } catch (err) {
+    console.error("Reject match failed:", err);
+    showToast("Failed to dispute match. Please try again.", "error");
+    return false;
+  }
 }
 
 /**
- * 5b. Undo Match Rejection (Restore REJECTING -> PENDING within grace period)
- * // TODO: Replace with Firestore:
- * // await updateDoc(doc(db, "matches", matchId), {
- * //   status: 'PENDING',
- * //   rejectExpiresAt: deleteField()
- * // });
+ * Undo Match Rejection within 20-Minute Grace Period
  */
 async function undoRejectMatch(matchId) {
+  if (!AppState.currentUser) {
+    showToast("Please sign in with Google first.", "error");
+    openLoginModal();
+    return false;
+  }
+
   const match = AppState.matches.find(m => m.id === matchId);
   if (!match) return false;
 
-  if (match.opponentUid !== AppState.currentUser?.uid) {
+  if (getOpponentId(match) !== AppState.currentUser.uid) {
     showToast("Only the opposing player can undo this rejection.", "error");
     return false;
   }
 
-  if (match.status !== "REJECTING") {
+  if (normalizeMatchStatus(match.status) !== "rejecting") {
     showToast("This match is no longer in the undo grace period.", "warning");
     return false;
   }
 
   if (match.rejectExpiresAt && Date.now() >= match.rejectExpiresAt) {
     finalizeExpiredRejections();
-    renderApp();
     showToast("The 20-minute grace period has already expired.", "error");
     return false;
   }
 
-  match.status = "PENDING";
-  delete match.rejectExpiresAt;
-  delete match.rejectedAt;
-  persistMatches();
-  renderApp();
-  showToast("Rejection undone! Match restored to pending approval.", "success");
-  return true;
+  try {
+    await updateDoc(doc(db, "matches", matchId), {
+      status: "pending",
+      rejectExpiresAt: deleteField(),
+      rejectedBy: deleteField()
+    });
+    showToast("Rejection undone! Match restored to pending approval.", "success");
+    return true;
+  } catch (err) {
+    console.error("Undo reject failed:", err);
+    showToast("Failed to undo rejection.", "error");
+    return false;
+  }
 }
 
-/**
- * Finalize any REJECTING matches whose 20-minute grace period has elapsed
- * // TODO: Replace with Firestore Scheduled Function / TTL check:
- * // await updateDoc(doc(db, "matches", matchId), { status: 'REJECTED' });
- */
 function finalizeExpiredRejections() {
+  if (!AppState.currentUser) return false;
+
   const now = Date.now();
-  let hasFinalized = false;
+  let triggered = false;
 
   AppState.matches.forEach(match => {
-    if (match.status === "REJECTING" && (!match.rejectExpiresAt || now >= match.rejectExpiresAt)) {
-      match.status = "REJECTED";
-      match.rejectedAt = new Date().toISOString();
-      delete match.rejectExpiresAt;
-      hasFinalized = true;
+    const status = normalizeMatchStatus(match.status);
+    const canFinalize = getOpponentId(match) === AppState.currentUser.uid || isAdmin();
+    if (
+      canFinalize &&
+      status === "rejecting" &&
+      (!match.rejectExpiresAt || now >= match.rejectExpiresAt) &&
+      !finalizingMatchIds.has(match.id)
+    ) {
+      finalizingMatchIds.add(match.id);
+      triggered = true;
+
+      updateDoc(doc(db, "matches", match.id), {
+        status: "rejected",
+        rejectedAt: serverTimestamp(),
+        rejectExpiresAt: deleteField()
+      })
+        .then(() => {
+          showToast("20-minute grace period expired. Disputed match finalized as rejected.", "warning");
+        })
+        .catch(err => console.error("Failed finalizing expired rejection:", err))
+        .finally(() => {
+          finalizingMatchIds.delete(match.id);
+        });
     }
   });
 
-  if (hasFinalized) {
-    persistMatches();
-  }
-
-  return hasFinalized;
+  return triggered;
 }
 
 function formatCountdown(expiresAt) {
@@ -601,16 +676,10 @@ function formatCountdown(expiresAt) {
 }
 
 function updateLiveCountdowns() {
-  const finalized = finalizeExpiredRejections();
-  if (finalized) {
-    renderApprovals();
-    renderProfile();
-    updateBadgeCounters();
-    showToast("20-minute grace period expired. Disputed match finalized as rejected.", "warning");
-  }
+  finalizeExpiredRejections();
 
   AppState.matches.forEach(match => {
-    if (match.status !== "REJECTING") return;
+    if (normalizeMatchStatus(match.status) !== "rejecting") return;
     const countdown = formatCountdown(match.rejectExpiresAt);
 
     document.querySelectorAll(`[data-countdown-inbox="${match.id}"]`).forEach(el => {
@@ -632,16 +701,212 @@ function startRejectionTimer() {
   rejectionTimerId = setInterval(updateLiveCountdowns, 1000);
 }
 
-/**
- * 6. Sign Out
- * // TODO: Replace with Firebase Auth:
- * // await signOut(auth);
- */
-function logoutUser() {
-  AppState.currentUser = null;
-  localStorage.removeItem(STORAGE_KEYS.CURRENT_USER_UID);
-  renderApp();
-  showToast("You have been signed out.", "info");
+/* ===================================================================
+   Protected Admin Actions (safonebepari@gmail.com only)
+   =================================================================== */
+
+async function adminForceApprove(matchId) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  try {
+    await runTransaction(db, async (transaction) => {
+      const matchRef = doc(db, "matches", matchId);
+      const matchSnap = await transaction.get(matchRef);
+
+      if (!matchSnap.exists()) {
+        throw new Error("Match record not found.");
+      }
+
+      const data = matchSnap.data();
+      const status = normalizeMatchStatus(data.status);
+      if (status !== "pending" && status !== "rejecting") {
+        throw new Error(`Match is already ${status}.`);
+      }
+
+      const winnerId = getWinnerId(data);
+      const loserId = getLoserId(data);
+      const winnerRef = doc(db, "users", winnerId);
+      const loserRef = doc(db, "users", loserId);
+
+      const winnerSnap = await transaction.get(winnerRef);
+      const loserSnap = await transaction.get(loserRef);
+
+      transaction.update(matchRef, {
+        status: "approved",
+        approvedAt: serverTimestamp(),
+        approvedBy: AppState.currentUser.uid,
+        forceApproved: true,
+        rejectExpiresAt: deleteField()
+      });
+
+      if (winnerSnap.exists()) {
+        transaction.update(winnerRef, {
+          points: increment(20),
+          wins: increment(1),
+          matchesPlayed: increment(1)
+        });
+      }
+
+      if (loserSnap.exists()) {
+        transaction.update(loserRef, {
+          losses: increment(1),
+          matchesPlayed: increment(1)
+        });
+      }
+    });
+
+    showToast("Match force-approved! +20 pts awarded to winner.", "success");
+    return true;
+  } catch (err) {
+    console.error("Admin force-approve failed:", err);
+    showToast(err.message || "Failed to force-approve match.", "error");
+    return false;
+  }
+}
+
+async function adminDeleteMatch(matchId) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  if (!confirm("Permanently delete this match record from Firestore?")) {
+    return false;
+  }
+
+  try {
+    await deleteDoc(doc(db, "matches", matchId));
+    showToast("Match deleted.", "info");
+    return true;
+  } catch (err) {
+    console.error("Admin delete match failed:", err);
+    showToast("Failed to delete match.", "error");
+    return false;
+  }
+}
+
+async function adminAdjustPoints(uid, delta) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  const player = getPlayerById(uid);
+  if (!player) {
+    showToast("Player not found.", "error");
+    return false;
+  }
+
+  const nextPoints = Math.max(0, (player.points || 1000) + delta);
+
+  try {
+    await updateDoc(doc(db, "users", uid), {
+      points: nextPoints
+    });
+    const sign = delta >= 0 ? `+${delta}` : `${delta}`;
+    showToast(`Updated ${player.name}: ${sign} pts (Now ${nextPoints} pts).`, "success");
+    return true;
+  } catch (err) {
+    console.error("Admin adjust points failed:", err);
+    showToast("Failed to adjust player points.", "error");
+    return false;
+  }
+}
+
+async function adminSetCustomPoints(uid) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  const input = document.getElementById(`admin-custom-pts-${uid}`);
+  if (!input) return false;
+
+  const parsed = parseInt(input.value, 10);
+  if (Number.isNaN(parsed) || parsed < 0) {
+    showToast("Enter a valid non-negative integer for points.", "error");
+    return false;
+  }
+
+  const player = getPlayerById(uid);
+  if (!player) return false;
+
+  try {
+    await updateDoc(doc(db, "users", uid), {
+      points: parsed
+    });
+    showToast(`Set ${player.name}'s rating to ${parsed} pts.`, "success");
+    return true;
+  } catch (err) {
+    console.error("Admin custom points update failed:", err);
+    showToast("Failed to set custom points.", "error");
+    return false;
+  }
+}
+
+async function adminRemovePlayer(uid) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  if (uid === AppState.currentUser?.uid) {
+    showToast("You cannot remove your own admin account.", "warning");
+    return false;
+  }
+
+  const player = getPlayerById(uid);
+  if (!player) return false;
+
+  if (!confirm(`Remove / ban "${player.name}" (${player.studentId}) from the leaderboard? This deletes their user document.`)) {
+    return false;
+  }
+
+  try {
+    await deleteDoc(doc(db, "users", uid));
+    showToast(`Removed ${player.name} from the leaderboard.`, "warning");
+    return true;
+  } catch (err) {
+    console.error("Admin remove player failed:", err);
+    showToast("Failed to remove account.", "error");
+    return false;
+  }
+}
+
+async function adminResetSeasonPoints() {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  if (!confirm("⚠️ RESET SEASON POINTS?\n\nThis will set ALL registered players back to 1000 points. Continue?")) {
+    return false;
+  }
+
+  try {
+    const usersSnap = await getDocs(collection(db, "users"));
+    const docs = usersSnap.docs;
+
+    // Firestore writeBatch supports up to 500 ops per batch
+    for (let i = 0; i < docs.length; i += 450) {
+      const batch = writeBatch(db);
+      const chunk = docs.slice(i, i + 450);
+      chunk.forEach(d => {
+        batch.update(d.ref, { points: 1000 });
+      });
+      await batch.commit();
+    }
+
+    showToast(`Season reset complete! All ${docs.length} players set to 1000 pts.`, "success");
+    return true;
+  } catch (err) {
+    console.error("Season reset failed:", err);
+    showToast("Failed to reset season points.", "error");
+    return false;
+  }
 }
 
 /* ===================================================================
@@ -650,17 +915,31 @@ function logoutUser() {
 
 function renderApp() {
   renderHeaderAuth();
+  renderAdminVisibility();
   renderLeaderboard();
   renderRecentMatches();
   renderSubmitMatchView();
   renderApprovals();
   renderProfile();
+  if (isAdmin()) {
+    renderAdminPanel();
+  }
   updateBadgeCounters();
 }
 
-/**
- * Render Header User Widget / Sign In button
- */
+function renderAdminVisibility() {
+  const adminAllowed = isAdmin();
+  const pcTab = document.getElementById("pc-tab-admin");
+  const mobileTab = document.getElementById("m-tab-admin");
+
+  if (pcTab) pcTab.classList.toggle("hidden", !adminAllowed);
+  if (mobileTab) mobileTab.classList.toggle("hidden", !adminAllowed);
+
+  if (!adminAllowed && AppState.activeTab === "admin") {
+    switchTab("leaderboard");
+  }
+}
+
 function renderHeaderAuth() {
   const btnLogin = document.getElementById("btn-open-login");
   const userPill = document.getElementById("user-header-pill");
@@ -682,9 +961,6 @@ function renderHeaderAuth() {
   }
 }
 
-/**
- * Match player's department string against quick-filter chip
- */
 function matchesDepartment(player, deptFilter) {
   if (!deptFilter || deptFilter === "ALL") return true;
   const dept = (player.department || "").toUpperCase();
@@ -694,39 +970,34 @@ function matchesDepartment(player, deptFilter) {
   return dept.includes(deptFilter);
 }
 
-/**
- * Render Live Leaderboard & Podium
- */
 function renderLeaderboard() {
   const container = document.getElementById("leaderboard-container");
   const podiumContainer = document.getElementById("podium-section");
   const searchInput = document.getElementById("leaderboard-search");
   const playersCountLabel = document.getElementById("players-count-label");
 
-  // Hero stats
   const totalPlayersEl = document.getElementById("stat-total-players");
   const totalMatchesEl = document.getElementById("stat-total-matches");
   const topScoreEl = document.getElementById("stat-top-score");
 
-  const query = (searchInput?.value || "").trim().toLowerCase();
+  const queryText = (searchInput?.value || "").trim().toLowerCase();
   const activeDept = AppState.activeDept || "ALL";
-  const isFiltered = Boolean(query) || activeDept !== "ALL";
+  const isFiltered = Boolean(queryText) || activeDept !== "ALL";
 
-  // Sort players descending by points, then win rate, then matches
   const sortedPlayers = [...AppState.players].sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    const aRate = a.matchesPlayed > 0 ? a.wins / a.matchesPlayed : 0;
-    const bRate = b.matchesPlayed > 0 ? b.wins / b.matchesPlayed : 0;
+    if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
+    const aPlayed = getMatchesPlayed(a);
+    const bPlayed = getMatchesPlayed(b);
+    const aRate = aPlayed > 0 ? (a.wins || 0) / aPlayed : 0;
+    const bRate = bPlayed > 0 ? (b.wins || 0) / bPlayed : 0;
     return bRate - aRate;
   });
 
-  // Calculate Hero Quick Stats
   if (totalPlayersEl) totalPlayersEl.textContent = AppState.players.length;
-  const approvedMatchesCount = AppState.matches.filter(m => m.status === "APPROVED").length;
+  const approvedMatchesCount = AppState.matches.filter(m => normalizeMatchStatus(m.status) === "approved").length;
   if (totalMatchesEl) totalMatchesEl.textContent = approvedMatchesCount;
   if (topScoreEl) topScoreEl.textContent = sortedPlayers.length > 0 ? sortedPlayers[0].points : 1000;
 
-  // Render Top 3 Podium (2nd, 1st, 3rd visual podium order) when unfiltered
   if (podiumContainer) {
     if (sortedPlayers.length >= 2 && !isFiltered) {
       podiumContainer.style.display = "grid";
@@ -735,7 +1006,6 @@ function renderLeaderboard() {
       const p3 = sortedPlayers[2] || null;
 
       podiumContainer.innerHTML = `
-        <!-- Rank 2 (Silver) -->
         <div class="podium-card rank-2">
           <div class="podium-avatar-wrap">
             <div class="podium-avatar">${renderAvatarHTML(p2)}</div>
@@ -746,7 +1016,6 @@ function renderLeaderboard() {
           <div class="podium-points">${p2.points} pts</div>
         </div>
 
-        <!-- Rank 1 (Gold) -->
         <div class="podium-card rank-1">
           <span class="podium-crown">👑</span>
           <div class="podium-avatar-wrap">
@@ -758,7 +1027,6 @@ function renderLeaderboard() {
           <div class="podium-points">${p1.points} pts</div>
         </div>
 
-        <!-- Rank 3 (Bronze) -->
         ${p3 ? `
           <div class="podium-card rank-3">
             <div class="podium-avatar-wrap">
@@ -782,21 +1050,24 @@ function renderLeaderboard() {
     }
   }
 
-  // Filter players; when unfiltered with podium visible, start list from Rank #4
   const baseList = (!isFiltered && sortedPlayers.length >= 2)
     ? sortedPlayers.slice(3)
     : sortedPlayers;
 
   const filteredPlayers = baseList.filter(p => {
     if (!matchesDepartment(p, activeDept)) return false;
-    if (!query) return true;
-    return p.name.toLowerCase().includes(query) || p.studentId.toLowerCase().includes(query);
+    if (!queryText) return true;
+    return (p.name || "").toLowerCase().includes(queryText) || (p.studentId || "").toLowerCase().includes(queryText);
   });
 
   if (playersCountLabel) {
-    if (isFiltered) {
+    if (!AppState.usersLoaded) {
+      playersCountLabel.textContent = "Loading ladder...";
+    } else if (sortedPlayers.length === 0) {
+      playersCountLabel.textContent = "No registered players yet";
+    } else if (isFiltered) {
       const deptSuffix = activeDept !== "ALL" ? ` in ${activeDept}` : "";
-      playersCountLabel.textContent = `Found ${filteredPlayers.length} matching player${filteredPlayers.length === 1 ? '' : 's'}${deptSuffix}`;
+      playersCountLabel.textContent = `Found ${filteredPlayers.length} matching player${filteredPlayers.length === 1 ? "" : "s"}${deptSuffix}`;
     } else if (sortedPlayers.length > 3) {
       playersCountLabel.textContent = `Ranks #4–#${sortedPlayers.length} (Top 3 on podium)`;
     } else {
@@ -806,20 +1077,38 @@ function renderLeaderboard() {
 
   if (!container) return;
 
+  if (!AppState.usersLoaded) {
+    container.innerHTML = `
+      <div class="empty-state-card">
+        <div class="empty-icon">🎱</div>
+        <h4>Syncing Leaderboard...</h4>
+        <p>Connecting to live CUB rankings.</p>
+      </div>
+    `;
+    return;
+  }
+
   if (filteredPlayers.length === 0) {
     if (!isFiltered && sortedPlayers.length >= 2) {
       container.innerHTML = "";
       return;
     }
 
-    const emptyDetail = activeDept !== "ALL" && !query
-      ? `No players found in <strong>${escapeHtml(activeDept)}</strong>.`
-      : `No student matching "<strong>${escapeHtml(query)}</strong>"${activeDept !== "ALL" ? ` in <strong>${escapeHtml(activeDept)}</strong>` : ""} was found.`;
+    let emptyTitle = "No Players Found";
+    let emptyDetail = "";
+    if (!isFiltered && sortedPlayers.length === 0) {
+      emptyTitle = "Be the First on the Ladder!";
+      emptyDetail = "Sign in with Google to claim your spot on the CUB 8-Ball leaderboard.";
+    } else if (activeDept !== "ALL" && !queryText) {
+      emptyDetail = `No players found in <strong>${escapeHtml(activeDept)}</strong>.`;
+    } else {
+      emptyDetail = `No student matching "<strong>${escapeHtml(queryText)}</strong>"${activeDept !== "ALL" ? ` in <strong>${escapeHtml(activeDept)}</strong>` : ""} was found.`;
+    }
 
     container.innerHTML = `
       <div class="empty-state-card">
-        <div class="empty-icon">🔍</div>
-        <h4>No Players Found</h4>
+        <div class="empty-icon">${!isFiltered && sortedPlayers.length === 0 ? "🏆" : "🔍"}</div>
+        <h4>${emptyTitle}</h4>
         <p>${emptyDetail}</p>
       </div>
     `;
@@ -827,7 +1116,6 @@ function renderLeaderboard() {
   }
 
   container.innerHTML = filteredPlayers.map((player) => {
-    // True global rank
     const globalRank = sortedPlayers.findIndex(p => p.uid === player.uid) + 1;
     const isMe = AppState.currentUser && AppState.currentUser.uid === player.uid;
 
@@ -837,19 +1125,20 @@ function renderLeaderboard() {
     else if (globalRank === 2) { rankClass += " top-2"; rankBadgeText = "🥈"; }
     else if (globalRank === 3) { rankClass += " top-3"; rankBadgeText = "🥉"; }
 
-    const winRate = player.matchesPlayed > 0 
-      ? Math.round((player.wins / player.matchesPlayed) * 100) 
-      : 0;
+    const played = getMatchesPlayed(player);
+    const wins = player.wins || 0;
+    const losses = player.losses || 0;
+    const winRate = played > 0 ? Math.round((wins / played) * 100) : 0;
 
     return `
-      <div class="lb-player-row ${isMe ? 'is-current-user' : ''}" data-uid="${player.uid}">
+      <div class="lb-player-row ${isMe ? "is-current-user" : ""}" data-uid="${player.uid}">
         <div class="lb-left-cluster">
           <div class="${rankClass}">${rankBadgeText}</div>
           <div class="lb-avatar">${renderAvatarHTML(player)}</div>
           <div class="lb-info">
             <span class="lb-name">${escapeHtml(player.name)}</span>
             <span class="lb-sub">
-              <span>${escapeHtml(player.studentId)}</span> • <span>${escapeHtml(player.department || 'CUB')}</span>
+              <span>${escapeHtml(player.studentId)}</span> • <span>${escapeHtml(player.department || "CUB")}</span>
             </span>
           </div>
         </div>
@@ -857,7 +1146,7 @@ function renderLeaderboard() {
         <div class="lb-right-cluster">
           <span class="lb-pts">${player.points} <small style="font-size:0.7em">PTS</small></span>
           <span class="lb-record">
-            <span class="w">${player.wins}W</span> - <span class="l">${player.losses}L</span> 
+            <span class="w">${wins}W</span> - <span class="l">${losses}L</span> 
             (${winRate}%)
           </span>
         </div>
@@ -866,16 +1155,13 @@ function renderLeaderboard() {
   }).join("");
 }
 
-/**
- * Render Recent Verified Matches Feed
- */
 function renderRecentMatches() {
   const container = document.getElementById("recent-matches-container");
   if (!container) return;
 
   const approvedMatches = AppState.matches
-    .filter(m => m.status === "APPROVED")
-    .sort((a, b) => new Date(b.approvedAt || b.createdAt) - new Date(a.approvedAt || a.createdAt))
+    .filter(m => normalizeMatchStatus(m.status) === "approved")
+    .sort((a, b) => toMillis(b.approvedAt || b.createdAt) - toMillis(a.approvedAt || a.createdAt))
     .slice(0, 6);
 
   if (approvedMatches.length === 0) {
@@ -890,28 +1176,27 @@ function renderRecentMatches() {
   }
 
   container.innerHTML = approvedMatches.map(match => {
-    const winnerName = match.claimedWinnerUid === match.submitterUid 
-      ? match.submitterName 
-      : match.opponentName;
-    const loserName = match.claimedWinnerUid === match.submitterUid 
-      ? match.opponentName 
-      : match.submitterName;
-    const winner = AppState.players.find(p => p.uid === match.claimedWinnerUid)
-      || AppState.players.find(p => p.name === winnerName)
-      || { name: winnerName };
+    const winnerId = getWinnerId(match);
+    const loserId = getLoserId(match);
+    const winnerPlayer = getPlayerById(winnerId);
+    const loserPlayer = getPlayerById(loserId);
 
-    const timeAgo = formatTimeAgo(new Date(match.approvedAt || match.createdAt));
+    const winnerName = winnerPlayer?.name || match.winnerName || (winnerId === getSubmitterId(match) ? match.submitterName : match.opponentName) || "Player";
+    const loserName = loserPlayer?.name || match.loserName || (loserId === getSubmitterId(match) ? match.submitterName : match.opponentName) || "Opponent";
+    const avatarTarget = winnerPlayer || { name: winnerName };
+
+    const timeAgo = formatTimeAgo(toDateObj(match.approvedAt || match.createdAt));
 
     return `
       <div class="match-feed-card">
         <div class="feed-vs-block">
-          <div class="feed-winner-avatar">${renderAvatarHTML(winner)}</div>
+          <div class="feed-winner-avatar">${renderAvatarHTML(avatarTarget)}</div>
           <div class="feed-text">
             <div class="feed-headline">
               <strong>${escapeHtml(winnerName)}</strong> defeated ${escapeHtml(loserName)}
             </div>
             <div class="feed-meta">
-              ${escapeHtml(match.notes || 'Verified match')} • ${timeAgo}
+              ${escapeHtml(match.notes || "Verified match")} • ${timeAgo}
             </div>
           </div>
         </div>
@@ -921,9 +1206,6 @@ function renderRecentMatches() {
   }).join("");
 }
 
-/**
- * Render Submit Match Form View (Opponent Selector etc.)
- */
 function renderSubmitMatchView() {
   const loginPrompt = document.getElementById("submit-login-prompt");
   const matchForm = document.getElementById("match-submit-form");
@@ -942,15 +1224,11 @@ function renderSubmitMatchView() {
 
   if (subAvatar) subAvatar.innerHTML = renderAvatarHTML(AppState.currentUser);
   if (subName) subName.textContent = AppState.currentUser.name;
-  if (subId) subId.textContent = `ID: ${AppState.currentUser.studentId} • ${AppState.currentUser.department || 'CUB'}`;
+  if (subId) subId.textContent = `ID: ${AppState.currentUser.studentId} • ${AppState.currentUser.department || "CUB"}`;
 
-  // Populate opponents in dropdown
-  renderOpponentsDropdown();
+  renderOpponentsDropdown(document.getElementById("opponent-search-input")?.value || "");
 }
 
-/**
- * Render Opponents Combobox list
- */
 function renderOpponentsDropdown(filterText = "") {
   const list = document.getElementById("opponent-options-list");
   if (!list) return;
@@ -960,7 +1238,7 @@ function renderOpponentsDropdown(filterText = "") {
     if (p.uid === currentUid) return false;
     if (!filterText) return true;
     const q = filterText.toLowerCase();
-    return p.name.toLowerCase().includes(q) || p.studentId.toLowerCase().includes(q);
+    return (p.name || "").toLowerCase().includes(q) || (p.studentId || "").toLowerCase().includes(q);
   });
 
   if (filtered.length === 0) {
@@ -969,10 +1247,10 @@ function renderOpponentsDropdown(filterText = "") {
   }
 
   list.innerHTML = filtered.map(p => `
-    <div class="option-item" data-opp-id="${p.uid}" data-opp-name="${escapeHtml(p.name)}" data-opp-studid="${escapeHtml(p.studentId)}" data-opp-avatar="${escapeHtml(p.avatar || '🎱')}" data-opp-photourl="${escapeHtml(p.photoURL || '')}">
+    <div class="option-item" data-opp-id="${p.uid}" data-opp-name="${escapeHtml(p.name)}" data-opp-studid="${escapeHtml(p.studentId)}" data-opp-avatar="${escapeHtml(p.avatar || "🎱")}" data-opp-photourl="${escapeHtml(p.photoURL || "")}">
       <div class="opt-info">
         <span class="opt-name">${escapeHtml(p.name)}</span>
-        <span class="opt-id">${escapeHtml(p.studentId)} • ${escapeHtml(p.department || '')}</span>
+        <span class="opt-id">${escapeHtml(p.studentId)} • ${escapeHtml(p.department || "")}</span>
       </div>
       <span class="opt-pts">${p.points} pts</span>
     </div>
@@ -1029,9 +1307,6 @@ function setApprovalsSubView(view) {
   }
 }
 
-/**
- * Render Approvals Tab (Awaiting my approval vs Sent by me)
- */
 function renderApprovals() {
   const inboxContainer = document.getElementById("approvals-inbox-list");
   const sentContainer = document.getElementById("approvals-sent-list");
@@ -1043,29 +1318,29 @@ function renderApprovals() {
       <div class="auth-gate-card">
         <div class="gate-icon">🛡️</div>
         <h3>Sign In to Review Approvals</h3>
-        <p>You must be signed in with your CUB account to approve or verify games.</p>
-        <button class="btn-primary glow-btn" onclick="openLoginModal()">Sign In with Google</button>
+        <p>You must be signed in with your Google account to approve or verify games.</p>
+        <button type="button" class="btn-primary glow-btn" onclick="signInWithGoogle()">Sign In with Google</button>
       </div>
     `;
     if (inboxContainer) inboxContainer.innerHTML = authPrompt;
     if (sentContainer) sentContainer.innerHTML = authPrompt;
+    if (inboxCountEl) inboxCountEl.textContent = "0";
+    if (sentCountEl) sentCountEl.textContent = "0";
     return;
   }
 
   const myUid = AppState.currentUser.uid;
 
-  // Matches waiting for MY signature or in rejection grace period (I am the opponent)
-  const inboxMatches = AppState.matches.filter(
-    m => m.opponentUid === myUid && (m.status === "PENDING" || m.status === "REJECTING")
-  );
-  
-  // Matches submitted by ME that are pending, rejecting, or resolved
-  const sentMatches = AppState.matches.filter(m => m.submitterUid === myUid);
+  const inboxMatches = AppState.matches.filter(m => {
+    const st = normalizeMatchStatus(m.status);
+    return getOpponentId(m) === myUid && (st === "pending" || st === "rejecting");
+  });
+
+  const sentMatches = AppState.matches.filter(m => getSubmitterId(m) === myUid);
 
   if (inboxCountEl) inboxCountEl.textContent = inboxMatches.length;
   if (sentCountEl) sentCountEl.textContent = sentMatches.length;
 
-  // Render Inbox (Needs Action or Undo Grace Period)
   if (inboxContainer) {
     if (inboxMatches.length === 0) {
       inboxContainer.innerHTML = `
@@ -1077,16 +1352,23 @@ function renderApprovals() {
       `;
     } else {
       inboxContainer.innerHTML = inboxMatches.map(match => {
-        const timeAgo = formatTimeAgo(new Date(match.createdAt));
-        const submitterWon = match.claimedWinnerUid === match.submitterUid;
-        const isRejecting = match.status === "REJECTING";
+        const submitterId = getSubmitterId(match);
+        const submitter = getPlayerById(submitterId) || {
+          name: match.submitterName || "Player",
+          studentId: match.submitterStudentId || "---"
+        };
+        const submitterName = submitter.name || match.submitterName || "Player";
+        const submitterStudId = submitter.studentId || match.submitterStudentId || "---";
+        const timeAgo = formatTimeAgo(toDateObj(match.createdAt));
+        const submitterWon = getWinnerId(match) === submitterId;
+        const isRejecting = normalizeMatchStatus(match.status) === "rejecting";
 
-        const narrative = submitterWon 
-          ? `<strong>${escapeHtml(match.submitterName)}</strong> claims they <strong>won</strong> against you.`
-          : `<strong>${escapeHtml(match.submitterName)}</strong> reported that <strong>you won</strong> against them!`;
+        const narrative = submitterWon
+          ? `<strong>${escapeHtml(submitterName)}</strong> claims they <strong>won</strong> against you.`
+          : `<strong>${escapeHtml(submitterName)}</strong> reported that <strong>you won</strong> against them!`;
 
         const impactBadge = submitterWon
-          ? `<span class="claim-impact-badge impact-loss">-15 pts for you</span>`
+          ? `<span class="claim-impact-badge impact-loss">+1 Loss recorded</span>`
           : `<span class="claim-impact-badge impact-win">+20 pts for you</span>`;
 
         const topRightBadge = isRejecting
@@ -1097,20 +1379,20 @@ function renderApprovals() {
           ? `
             <div class="approval-undo-row">
               <div class="undo-grace-note">Disputed • Rejection finalizes automatically when timer hits 00:00</div>
-              <button class="btn-undo-reject" onclick="undoRejectMatch('${match.id}')">
+              <button type="button" class="btn-undo-reject" onclick="undoRejectMatch('${match.id}')">
                 <span>↩️ Undo Rejection</span>
               </button>
             </div>
           `
           : `
             <div class="approval-actions-row">
-              <button class="btn-approve" onclick="approveMatch('${match.id}')">
+              <button type="button" class="btn-approve" onclick="approveMatch('${match.id}')">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
                 <span>Approve Result</span>
               </button>
-              <button class="btn-reject" onclick="rejectMatch('${match.id}')">
+              <button type="button" class="btn-reject" onclick="rejectMatch('${match.id}')">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                   <line x1="18" y1="6" x2="6" y2="18"/>
                   <line x1="6" y1="6" x2="18" y2="18"/>
@@ -1120,17 +1402,14 @@ function renderApprovals() {
             </div>
           `;
 
-        const submitter = AppState.players.find(p => p.uid === match.submitterUid)
-          || { name: match.submitterName, avatar: match.submitterName?.[0] || "🎱" };
-
         return `
-          <div class="approval-card ${isRejecting ? 'is-rejecting' : 'needs-action'}" data-match-id="${match.id}">
+          <div class="approval-card ${isRejecting ? "is-rejecting" : "needs-action"}" data-match-id="${match.id}">
             <div class="approval-card-top">
               <div class="approval-sender-cluster">
                 <div class="avatar-sm">${renderAvatarHTML(submitter)}</div>
                 <div>
-                  <strong>${escapeHtml(match.submitterName)}</strong>
-                  <div class="lb-sub">ID: ${escapeHtml(match.submitterStudentId)}</div>
+                  <strong>${escapeHtml(submitterName)}</strong>
+                  <div class="lb-sub">ID: ${escapeHtml(submitterStudId)}</div>
                 </div>
               </div>
               ${topRightBadge}
@@ -1141,7 +1420,7 @@ function renderApprovals() {
               ${impactBadge}
             </div>
 
-            ${match.notes ? `<div style="font-size:0.78rem; color:var(--text-muted);">Note: "${escapeHtml(match.notes)}"</div>` : ''}
+            ${match.notes ? `<div style="font-size:0.78rem; color:var(--text-muted);">Note: "${escapeHtml(match.notes)}"</div>` : ""}
 
             ${actionsSection}
           </div>
@@ -1150,7 +1429,6 @@ function renderApprovals() {
     }
   }
 
-  // Render Sent Matches List
   if (sentContainer) {
     if (sentMatches.length === 0) {
       sentContainer.innerHTML = `
@@ -1162,19 +1440,24 @@ function renderApprovals() {
       `;
     } else {
       sentContainer.innerHTML = sentMatches.map(match => {
-        const timeAgo = formatTimeAgo(new Date(match.createdAt));
-        const iClaimedWin = match.claimedWinnerUid === myUid;
-        const isRejecting = match.status === "REJECTING";
+        const oppId = getOpponentId(match);
+        const oppPlayer = getPlayerById(oppId);
+        const oppName = oppPlayer?.name || match.opponentName || "Opponent";
+        const oppStudId = oppPlayer?.studentId || match.opponentStudentId || "---";
+        const timeAgo = formatTimeAgo(toDateObj(match.createdAt));
+        const iClaimedWin = getWinnerId(match) === myUid;
+        const st = normalizeMatchStatus(match.status);
+        const isRejecting = st === "rejecting";
 
         let statusClass = "status-pending";
         let statusText = "Pending Opponent Approval";
-        if (match.status === "APPROVED") {
+        if (st === "approved") {
           statusClass = "status-approved";
-          statusText = "Approved (+20 / -15 Applied)";
+          statusText = "Approved (+20 pts Winner)";
         } else if (isRejecting) {
           statusClass = "status-rejecting";
           statusText = `Opponent disputed • Finalizing in ${formatCountdown(match.rejectExpiresAt)}`;
-        } else if (match.status === "REJECTED") {
+        } else if (st === "rejected") {
           statusClass = "status-rejected";
           statusText = "Disputed / Rejected";
         }
@@ -1182,18 +1465,18 @@ function renderApprovals() {
         const countdownAttr = isRejecting ? `data-countdown-sent="${match.id}"` : "";
 
         return `
-          <div class="approval-card ${isRejecting ? 'is-rejecting' : ''}">
+          <div class="approval-card ${isRejecting ? "is-rejecting" : ""}">
             <div class="approval-card-top">
               <div>
-                <strong>Against: ${escapeHtml(match.opponentName)}</strong>
-                <div class="lb-sub">ID: ${escapeHtml(match.opponentStudentId)}</div>
+                <strong>Against: ${escapeHtml(oppName)}</strong>
+                <div class="lb-sub">ID: ${escapeHtml(oppStudId)}</div>
               </div>
               <span class="approval-time-badge">${timeAgo}</span>
             </div>
 
             <div class="approval-claim-box">
               <div class="claim-narrative">
-                You reported: <strong>${iClaimedWin ? 'I Won' : 'Opponent Won'}</strong>
+                You reported: <strong>${iClaimedWin ? "I Won" : "Opponent Won"}</strong>
               </div>
               <span class="status-badge-pill ${statusClass}" ${countdownAttr}>${statusText}</span>
             </div>
@@ -1204,9 +1487,6 @@ function renderApprovals() {
   }
 }
 
-/**
- * Render Player Profile View & Personal Match History
- */
 function renderProfile() {
   const pAvatar = document.getElementById("prof-avatar") || document.getElementById("profile-avatar");
   const pRank = document.getElementById("prof-rank-badge");
@@ -1222,62 +1502,65 @@ function renderProfile() {
   const pWinrateBar = document.getElementById("prof-winrate-bar");
   const pHistoryContainer = document.getElementById("prof-history-container");
   const pHistoryCount = document.getElementById("prof-history-count");
+  const logoutBtn = document.getElementById("btn-profile-logout");
 
   if (!AppState.currentUser) {
     if (pAvatar) pAvatar.textContent = "🎱";
+    if (pRank) pRank.textContent = "#-";
     if (pName) pName.textContent = "Guest Student";
     if (pId) pId.textContent = "Sign in to view stats";
-    if (pDept) pDept.textContent = "CUB Pool League";
+    if (pDept) pDept.textContent = "CUB Pool Ladder";
     if (pPoints) pPoints.textContent = "1000";
     if (pMatches) pMatches.textContent = "0";
     if (pWins) pWins.textContent = "0";
     if (pLosses) pLosses.textContent = "0";
     if (pWinrate) pWinrate.textContent = "0%";
     if (pWinrateBar) pWinrateBar.style.width = "0%";
+    if (pHistoryCount) pHistoryCount.textContent = "0 games";
+    if (logoutBtn) logoutBtn.classList.add("hidden");
     if (pHistoryContainer) {
       pHistoryContainer.innerHTML = `
         <div class="auth-gate-card">
           <div class="gate-icon">👤</div>
           <h3>Profile Locked</h3>
-          <p>Please log in with Google to view your personal match history and rank progression.</p>
-          <button class="btn-primary glow-btn" onclick="openLoginModal()">Continue with Google</button>
+          <p>Please sign in with Google to view your personal match history and rank progression.</p>
+          <button type="button" class="btn-primary glow-btn" onclick="signInWithGoogle()">Continue with Google</button>
         </div>
       `;
     }
     return;
   }
 
-  const u = AppState.currentUser;
+  if (logoutBtn) logoutBtn.classList.remove("hidden");
 
-  // Calculate user rank
-  const sorted = [...AppState.players].sort((a, b) => b.points - a.points);
+  const u = AppState.currentUser;
+  const sorted = [...AppState.players].sort((a, b) => (b.points || 0) - (a.points || 0));
   const myRank = sorted.findIndex(p => p.uid === u.uid) + 1;
+  const played = getMatchesPlayed(u);
+  const wins = u.wins || 0;
+  const losses = u.losses || 0;
 
   if (pAvatar) pAvatar.innerHTML = renderAvatarHTML(u);
-  if (pRank) pRank.textContent = `#${myRank > 0 ? myRank : '-'}`;
+  if (pRank) pRank.textContent = `#${myRank > 0 ? myRank : "-"}`;
   if (pName) pName.textContent = u.name;
   if (pId) pId.textContent = `ID: ${u.studentId}`;
   if (pDept) pDept.textContent = u.department || "CUB Student";
 
   if (pPoints) pPoints.textContent = u.points;
-  if (pMatches) pMatches.textContent = u.matchesPlayed || 0;
-  if (pWins) pWins.textContent = u.wins || 0;
-  if (pLosses) pLosses.textContent = u.losses || 0;
+  if (pMatches) pMatches.textContent = played;
+  if (pWins) pWins.textContent = wins;
+  if (pLosses) pLosses.textContent = losses;
 
-  const winRate = u.matchesPlayed > 0 
-    ? Math.round((u.wins / u.matchesPlayed) * 100) 
-    : 0;
-
+  const winRate = played > 0 ? Math.round((wins / played) * 100) : 0;
   if (pWinrate) pWinrate.textContent = `${winRate}%`;
   if (pWinrateBar) pWinrateBar.style.width = `${winRate}%`;
 
-  // Filter personal matches
-  const myMatches = AppState.matches.filter(
-    m => m.submitterUid === u.uid || m.opponentUid === u.uid
-  ).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const myMatches = AppState.matches
+    .filter(m => getSubmitterId(m) === u.uid || getOpponentId(m) === u.uid)
+    .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
 
   if (pHistoryCount) {
-    pHistoryCount.textContent = `${myMatches.length} match${myMatches.length === 1 ? '' : 'es'}`;
+    pHistoryCount.textContent = `${myMatches.length} match${myMatches.length === 1 ? "" : "es"}`;
   }
 
   if (pHistoryContainer) {
@@ -1291,24 +1574,26 @@ function renderProfile() {
       `;
     } else {
       pHistoryContainer.innerHTML = myMatches.map(m => {
-        const isSubmitter = m.submitterUid === u.uid;
-        const opponentName = isSubmitter ? m.opponentName : m.submitterName;
-        const opponentStudId = isSubmitter ? m.opponentStudentId : m.submitterStudentId;
-        const timeAgo = formatTimeAgo(new Date(m.createdAt));
+        const isSubmitter = getSubmitterId(m) === u.uid;
+        const otherUid = isSubmitter ? getOpponentId(m) : getSubmitterId(m);
+        const otherPlayer = getPlayerById(otherUid);
+        const opponentName = otherPlayer?.name || (isSubmitter ? m.opponentName : m.submitterName) || "Opponent";
+        const opponentStudId = otherPlayer?.studentId || (isSubmitter ? m.opponentStudentId : m.submitterStudentId) || "---";
+        const timeAgo = formatTimeAgo(toDateObj(m.createdAt));
+        const st = normalizeMatchStatus(m.status);
 
         let outcomeBadge = "";
-        if (m.status === "PENDING") {
+        if (st === "pending") {
           outcomeBadge = `<span class="my-match-badge pending">⏳ Pending Verification</span>`;
-        } else if (m.status === "REJECTING") {
+        } else if (st === "rejecting") {
           outcomeBadge = `<span class="my-match-badge rejecting" data-countdown-profile="${m.id}">⏳ Rejecting (${formatCountdown(m.rejectExpiresAt)})</span>`;
-        } else if (m.status === "REJECTED") {
+        } else if (st === "rejected") {
           outcomeBadge = `<span class="my-match-badge lost">Disputed</span>`;
         } else {
-          // Approved: check who won
-          const didIWin = m.claimedWinnerUid === u.uid;
-          outcomeBadge = didIWin 
+          const didIWin = getWinnerId(m) === u.uid;
+          outcomeBadge = didIWin
             ? `<span class="my-match-badge won">Victory (+20 pts)</span>`
-            : `<span class="my-match-badge lost">Defeat (-15 pts)</span>`;
+            : `<span class="my-match-badge lost">Defeat</span>`;
         }
 
         return `
@@ -1325,19 +1610,163 @@ function renderProfile() {
   }
 }
 
-/**
- * Update Badges (Red notification counter on Approvals tab)
- */
+/* ===================================================================
+   Render Protected Admin Panel
+   =================================================================== */
+
+function renderAdminPanel() {
+  if (!isAdmin()) return;
+
+  const statPendingEl = document.getElementById("admin-stat-pending");
+  const statPlayersEl = document.getElementById("admin-stat-players");
+  const pendingCountEl = document.getElementById("admin-pending-count");
+  const playersCountEl = document.getElementById("admin-players-count");
+  const pendingListEl = document.getElementById("admin-pending-matches-list");
+  const playersListEl = document.getElementById("admin-players-list");
+  const searchVal = (document.getElementById("admin-player-search")?.value || "").trim().toLowerCase();
+
+  const pendingMatches = AppState.matches.filter(m => {
+    const st = normalizeMatchStatus(m.status);
+    return st === "pending" || st === "rejecting";
+  });
+
+  if (statPendingEl) statPendingEl.textContent = pendingMatches.length;
+  if (statPlayersEl) statPlayersEl.textContent = AppState.players.length;
+  if (pendingCountEl) pendingCountEl.textContent = `${pendingMatches.length} pending`;
+  if (playersCountEl) playersCountEl.textContent = `${AppState.players.length} accounts`;
+
+  // Render All Pending Matches Across Campus
+  if (pendingListEl) {
+    if (pendingMatches.length === 0) {
+      pendingListEl.innerHTML = `
+        <div class="empty-state-card">
+          <div class="empty-icon">🛡️</div>
+          <h4>No Pending Matches</h4>
+          <p>All campus match submissions have been verified or cleared.</p>
+        </div>
+      `;
+    } else {
+      pendingListEl.innerHTML = pendingMatches.map(match => {
+        const subId = getSubmitterId(match);
+        const oppId = getOpponentId(match);
+        const winId = getWinnerId(match);
+        const subName = getPlayerById(subId)?.name || match.submitterName || "Submitter";
+        const oppName = getPlayerById(oppId)?.name || match.opponentName || "Opponent";
+        const winName = getPlayerById(winId)?.name || match.winnerName || (winId === subId ? subName : oppName);
+        const st = normalizeMatchStatus(match.status);
+        const timeAgo = formatTimeAgo(toDateObj(match.createdAt));
+
+        return `
+          <div class="approval-card needs-action">
+            <div class="approval-card-top">
+              <div>
+                <strong>${escapeHtml(subName)} vs ${escapeHtml(oppName)}</strong>
+                <div class="lb-sub">Submitted by ${escapeHtml(subName)} • ${timeAgo}</div>
+              </div>
+              <span class="status-badge-pill ${st === "rejecting" ? "status-rejecting" : "status-pending"}">
+                ${st === "rejecting" ? "Disputed (Grace)" : "Pending"}
+              </span>
+            </div>
+
+            <div class="approval-claim-box">
+              <div class="claim-narrative">
+                Claimed Winner: <strong>${escapeHtml(winName)}</strong> (+20 pts)
+              </div>
+            </div>
+
+            ${match.notes ? `<div style="font-size:0.78rem; color:var(--text-muted);">Note: "${escapeHtml(match.notes)}"</div>` : ""}
+
+            <div class="approval-actions-row">
+              <button type="button" class="btn-approve" onclick="adminForceApprove('${match.id}')">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span>Force Approve (+20 pts)</span>
+              </button>
+              <button type="button" class="btn-reject" onclick="adminDeleteMatch('${match.id}')">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6l-1 14H6L5 6"/>
+                </svg>
+                <span>Delete Match</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  // Render Registered Players for Moderation
+  if (playersListEl) {
+    const filteredPlayers = AppState.players.filter(p => {
+      if (!searchVal) return true;
+      return (
+        (p.name || "").toLowerCase().includes(searchVal) ||
+        (p.studentId || "").toLowerCase().includes(searchVal) ||
+        (p.email || "").toLowerCase().includes(searchVal)
+      );
+    });
+
+    if (filteredPlayers.length === 0) {
+      playersListEl.innerHTML = `
+        <div class="empty-state-card">
+          <div class="empty-icon">🔍</div>
+          <h4>No Matching Accounts</h4>
+          <p>No player accounts matched your filter.</p>
+        </div>
+      `;
+    } else {
+      playersListEl.innerHTML = filteredPlayers.map(p => {
+        const isSelf = p.uid === AppState.currentUser?.uid;
+        return `
+          <div class="admin-player-row">
+            <div class="admin-player-top">
+              <div class="admin-player-meta">
+                <div class="avatar-sm">${renderAvatarHTML(p)}</div>
+                <div style="min-width:0;">
+                  <div class="admin-player-name-row">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    ${p.role === "admin" ? `<span class="admin-role-pill">Admin</span>` : ""}
+                  </div>
+                  <div class="lb-sub">${escapeHtml(p.studentId)} • ${escapeHtml(p.department || "CUB")} • ${p.wins || 0}W-${p.losses || 0}L</div>
+                  <div class="lb-sub" style="font-size:0.68rem;">${escapeHtml(p.email || "")}</div>
+                </div>
+              </div>
+              <div class="admin-player-pts">${p.points} pts</div>
+            </div>
+
+            <div class="admin-player-actions">
+              <div class="admin-points-controls">
+                <button type="button" class="btn-admin-delta minus" onclick="adminAdjustPoints('${p.uid}', -20)">-20</button>
+                <button type="button" class="btn-admin-delta plus" onclick="adminAdjustPoints('${p.uid}', 20)">+20</button>
+                <div class="admin-custom-pts-wrap">
+                  <input type="number" min="0" class="admin-custom-pts-input" id="admin-custom-pts-${p.uid}" placeholder="${p.points}">
+                  <button type="button" class="btn-admin-set" onclick="adminSetCustomPoints('${p.uid}')">Set</button>
+                </div>
+              </div>
+              ${isSelf ? "" : `
+                <button type="button" class="btn-admin-ban" onclick="adminRemovePlayer('${p.uid}')">Remove / Ban</button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+}
+
 function updateBadgeCounters() {
   const badgeElements = document.querySelectorAll(".approval-badge-count");
   if (!AppState.currentUser) {
-    badgeElements.forEach(el => el.style.display = "none");
+    badgeElements.forEach(el => { el.style.display = "none"; });
     return;
   }
 
-  const pendingApprovalsCount = AppState.matches.filter(
-    m => m.opponentUid === AppState.currentUser.uid && (m.status === "PENDING" || m.status === "REJECTING")
-  ).length;
+  const pendingApprovalsCount = AppState.matches.filter(m => {
+    const st = normalizeMatchStatus(m.status);
+    return getOpponentId(m) === AppState.currentUser.uid && (st === "pending" || st === "rejecting");
+  }).length;
 
   badgeElements.forEach(el => {
     if (pendingApprovalsCount > 0) {
@@ -1349,66 +1778,45 @@ function updateBadgeCounters() {
   });
 }
 
-/**
- * Tab Navigation (Mobile Bottom Bar & Desktop Header)
- */
 function switchTab(tabId) {
+  if (tabId === "admin" && !isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    tabId = "leaderboard";
+  }
+
   AppState.activeTab = tabId;
 
-  // View sections
   document.querySelectorAll(".view-section").forEach(sec => {
     sec.classList.remove("active");
   });
   const targetView = document.getElementById(`view-${tabId}`);
   if (targetView) targetView.classList.add("active");
 
-  // Desktop nav buttons
   document.querySelectorAll(".desktop-nav .nav-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.tab === tabId);
   });
 
-  // Mobile nav buttons
   document.querySelectorAll(".mobile-bottom-nav .m-nav-item").forEach(item => {
     item.classList.toggle("active", item.dataset.tab === tabId);
   });
 
-  // Scroll to top of window smoothly
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0 });
 
-  // Re-render relevant view if needed
   if (tabId === "approvals") renderApprovals();
   if (tabId === "profile") renderProfile();
   if (tabId === "submit-match") renderSubmitMatchView();
   if (tabId === "leaderboard") renderLeaderboard();
+  if (tabId === "admin") renderAdminPanel();
 }
 
 /* ===================================================================
-   Modals & Login Simulation
+   Modals
    =================================================================== */
 
 function openLoginModal() {
   const modal = document.getElementById("modal-login");
-  const picker = document.getElementById("mock-users-picker");
-
-  if (picker) {
-    picker.innerHTML = AppState.players.map(p => `
-      <div class="mock-user-card" onclick="loginWithGoogle('${p.uid}')">
-        <div class="mock-u-left">
-          <div class="avatar-sm">${renderAvatarHTML(p)}</div>
-          <div>
-            <div class="mock-u-name">${escapeHtml(p.name)} ${AppState.currentUser?.uid === p.uid ? '(Active)' : ''}</div>
-            <div class="mock-u-id">ID: ${escapeHtml(p.studentId)} • ${p.points} pts</div>
-          </div>
-        </div>
-        <span class="btn-text-sm" style="color:var(--emerald-400)">Select ➔</span>
-      </div>
-    `).join("");
-  }
-
   if (modal) modal.classList.remove("hidden");
 }
-
-let pendingOnboardingData = null;
 
 function openOnboardingModal(userData) {
   pendingOnboardingData = userData;
@@ -1416,14 +1824,14 @@ function openOnboardingModal(userData) {
   const avatarEl = document.getElementById("onboard-google-avatar");
   const nameInput = document.getElementById("onboard-name");
   const idInput = document.getElementById("onboard-student-id");
-  const deptInput = document.getElementById("onboard-dept");
+  const deptSelect = document.getElementById("onboard-dept");
 
   if (avatarEl) {
     avatarEl.innerHTML = userData.photoURL ? renderAvatarHTML(userData) : "👤";
   }
   if (nameInput) nameInput.value = userData.name || "";
   if (idInput) idInput.value = "";
-  if (deptInput) deptInput.value = "";
+  if (deptSelect) deptSelect.value = "";
 
   if (modal) modal.classList.remove("hidden");
 }
@@ -1433,22 +1841,21 @@ function closeModal(modalId) {
   if (modal) modal.classList.add("hidden");
 }
 
-window.closeOnboardingModal = function() {
-  const modal = document.getElementById("modal-onboarding");
-  if (modal) modal.classList.add("hidden");
+async function cancelOnboardingAndSignOut() {
+  closeModal("modal-onboarding");
   pendingOnboardingData = null;
-};
-
-window.backToLoginFromOnboarding = function() {
-  console.log("Onboarding Back button clicked: returning to login modal.");
-  const modal = document.getElementById("modal-onboarding");
-  if (modal) modal.classList.add("hidden");
-  pendingOnboardingData = null;
-  openLoginModal();
-};
+  if (auth.currentUser) {
+    try {
+      await signOut(auth);
+    } catch (err) {
+      console.warn("Sign out on onboarding cancel failed:", err);
+    }
+  }
+  showToast("Registration cancelled. Sign in with Google when ready.", "info");
+}
 
 /* ===================================================================
-   Toast Notification System
+   Toast Notification System & Utilities
    =================================================================== */
 
 function showToast(message, type = "success") {
@@ -1470,10 +1877,6 @@ function showToast(message, type = "success") {
     setTimeout(() => toast.remove(), 300);
   }, 3500);
 }
-
-/* ===================================================================
-   Helper Utilities
-   =================================================================== */
 
 function escapeHtml(str) {
   if (!str) return "";
@@ -1503,7 +1906,7 @@ function renderAvatarHTML(user) {
 }
 
 function formatTimeAgo(date) {
-  const seconds = Math.floor((new Date() - date) / 1000);
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
   if (seconds < 60) return "Just now";
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
@@ -1518,8 +1921,9 @@ function formatTimeAgo(date) {
    =================================================================== */
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Initialize in-memory store
-  initStore();
+  // Start real-time Firestore & Firebase Auth listeners
+  startFirestoreListeners();
+  initAuthListener();
 
   // Navigation handlers (Desktop & Mobile)
   document.querySelectorAll("[data-tab]").forEach(el => {
@@ -1571,19 +1975,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Header Login button
-  document.getElementById("btn-open-login")?.addEventListener("click", openLoginModal);
+  // Header & Modal Google Sign-In Triggers
+  document.getElementById("btn-open-login")?.addEventListener("click", signInWithGoogle);
+  document.getElementById("btn-google-signin-modal")?.addEventListener("click", signInWithGoogle);
   document.getElementById("btn-close-login")?.addEventListener("click", () => closeModal("modal-login"));
-  document.getElementById("modal-onboarding")?.addEventListener("click", (e) => {
-    if (e.target.id === "modal-onboarding") {
-      window.closeOnboardingModal();
-    }
-  });
-
-  // Simulate new Google sign-in
-  document.getElementById("btn-simulate-new-google")?.addEventListener("click", () => {
-    loginWithGoogle();
-  });
+  document.getElementById("btn-back-onboarding")?.addEventListener("click", cancelOnboardingAndSignOut);
 
   // Onboarding Form Submit
   document.getElementById("onboarding-form")?.addEventListener("submit", (e) => {
@@ -1630,7 +2026,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Delegated click for opponent list item
   if (oppOptionsList) {
     oppOptionsList.addEventListener("click", (e) => {
       const item = e.target.closest(".option-item");
@@ -1646,7 +2041,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Close dropdown when clicking outside
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#opponent-combobox")) {
       oppOptionsList?.classList.add("hidden");
@@ -1679,17 +2073,35 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Reset Demo Data
-  document.getElementById("btn-reset-data")?.addEventListener("click", resetDemoData);
+  // Admin Panel Filter & Season Reset
+  document.getElementById("admin-player-search")?.addEventListener("input", renderAdminPanel);
+  document.getElementById("btn-admin-reset-season")?.addEventListener("click", adminResetSeasonPoints);
 
-  // Initial Full Render & Start 1s Rejection Grace Period Timer
+  // Initial render & 1s Rejection Grace Period Timer
   renderApp();
   startRejectionTimer();
 });
 
-// Expose core functions for inline event triggers or console inspection
+// Attach handlers to window for inline HTML onclick attributes inside ES Module
+window.openLoginModal = openLoginModal;
+window.signInWithGoogle = signInWithGoogle;
+window.loginWithGoogle = signInWithGoogle;
+window.saveStudentProfile = saveStudentProfile;
+window.submitMatch = submitMatch;
+window.approveMatch = approveMatch;
+window.rejectMatch = rejectMatch;
+window.undoRejectMatch = undoRejectMatch;
+window.logoutUser = logoutUser;
+window.switchTab = switchTab;
+window.adminForceApprove = adminForceApprove;
+window.adminDeleteMatch = adminDeleteMatch;
+window.adminAdjustPoints = adminAdjustPoints;
+window.adminSetCustomPoints = adminSetCustomPoints;
+window.adminRemovePlayer = adminRemovePlayer;
+window.adminResetSeasonPoints = adminResetSeasonPoints;
+
 window.cub8Ball = {
-  loginWithGoogle,
+  signInWithGoogle,
   saveStudentProfile,
   submitMatch,
   approveMatch,
@@ -1697,13 +2109,11 @@ window.cub8Ball = {
   undoRejectMatch,
   logoutUser,
   switchTab,
-  openLoginModal
+  openLoginModal,
+  adminForceApprove,
+  adminDeleteMatch,
+  adminAdjustPoints,
+  adminSetCustomPoints,
+  adminRemovePlayer,
+  adminResetSeasonPoints
 };
-
-document.addEventListener("click", (e) => {
-  if (e.target.closest("#btn-back-onboarding")) {
-    document.getElementById("modal-onboarding").classList.add("hidden");
-    pendingOnboardingData = null;
-    if (typeof openLoginModal === "function") openLoginModal();
-  }
-});

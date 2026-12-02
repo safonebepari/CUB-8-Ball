@@ -814,19 +814,120 @@ async function adminDeleteMatch(matchId) {
     return false;
   }
 
-  if (!confirm("Permanently delete this match record from Firestore?")) {
+  if (!confirm("Delete this match document ONLY? (Player points and win/loss stats will remain unchanged.)")) {
     return false;
   }
 
   try {
     await deleteDoc(doc(db, "matches", matchId));
-    showToast("Match deleted.", "info");
+    showToast("Match entry deleted (stats unchanged).", "info");
     return true;
   } catch (err) {
     console.error("Admin delete match failed:", err);
     showToast("Failed to delete match.", "error");
     return false;
   }
+}
+
+async function executeDeleteAndRevert(matchId) {
+  try {
+    await runTransaction(db, async (transaction) => {
+      const matchRef = doc(db, "matches", matchId);
+      const matchSnap = await transaction.get(matchRef);
+
+      if (!matchSnap.exists()) {
+        throw new Error("Match record no longer exists.");
+      }
+
+      const data = matchSnap.data();
+      const status = normalizeMatchStatus(data.status);
+
+      if (status === "approved") {
+        const winnerId = getWinnerId(data);
+        const loserId = getLoserId(data);
+        const winnerRef = doc(db, "users", winnerId);
+        const loserRef = doc(db, "users", loserId);
+
+        // Firestore transactions require all reads before writes
+        const winnerSnap = await transaction.get(winnerRef);
+        const loserSnap = await transaction.get(loserRef);
+
+        if (winnerSnap.exists()) {
+          const wData = winnerSnap.data();
+          const wPlayed = typeof wData.matchesPlayed === "number"
+            ? wData.matchesPlayed
+            : (wData.wins || 0) + (wData.losses || 0);
+          transaction.update(winnerRef, {
+            points: Math.max(0, (typeof wData.points === "number" ? wData.points : 1000) - 20),
+            wins: Math.max(0, (wData.wins || 0) - 1),
+            matchesPlayed: Math.max(0, wPlayed - 1)
+          });
+        }
+
+        if (loserSnap.exists()) {
+          const lData = loserSnap.data();
+          const lPlayed = typeof lData.matchesPlayed === "number"
+            ? lData.matchesPlayed
+            : (lData.wins || 0) + (lData.losses || 0);
+          transaction.update(loserRef, {
+            losses: Math.max(0, (lData.losses || 0) - 1),
+            matchesPlayed: Math.max(0, lPlayed - 1)
+          });
+        }
+      }
+
+      transaction.delete(matchRef);
+    });
+
+    showToast("Match deleted and player stats reverted!", "success");
+    return true;
+  } catch (err) {
+    console.error("Admin delete & revert failed:", err);
+    showToast(err.message || "Failed to delete and revert match.", "error");
+    return false;
+  }
+}
+
+async function adminDeleteMatchAndRevert(matchId) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  if (!confirm("Delete this match AND revert its stats?\n\nWinner loses -20 pts & -1 win; Loser loses -1 loss.")) {
+    return false;
+  }
+
+  return executeDeleteAndRevert(matchId);
+}
+
+async function adminQuickDeleteFeedMatch(matchId) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  const shouldRevert = confirm(
+    "Remove this match from the Recent Matches Feed?\n\n• Click OK to Delete & Revert (+20 pts / win-loss stats)\n• Click Cancel for Delete Only (or Abort)"
+  );
+
+  if (shouldRevert) {
+    return executeDeleteAndRevert(matchId);
+  }
+
+  if (confirm("Delete this feed entry ONLY without reverting player points or stats?")) {
+    try {
+      await deleteDoc(doc(db, "matches", matchId));
+      showToast("Match entry deleted (stats unchanged).", "info");
+      return true;
+    } catch (err) {
+      console.error("Quick feed delete failed:", err);
+      showToast("Failed to delete match.", "error");
+      return false;
+    }
+  }
+
+  return false;
 }
 
 async function adminAdjustPoints(uid, delta) {
@@ -1291,6 +1392,9 @@ function renderRecentMatches() {
     const avatarTarget = winnerPlayer || { name: winnerName };
 
     const timeAgo = formatTimeAgo(toDateObj(match.approvedAt || match.createdAt));
+    const adminTrashBtn = isAdmin()
+      ? `<button type="button" class="btn-feed-delete" title="Admin: Delete Match" aria-label="Delete Match" onclick="adminQuickDeleteFeedMatch('${match.id}')">🗑️</button>`
+      : "";
 
     return `
       <div class="match-feed-card">
@@ -1305,7 +1409,12 @@ function renderRecentMatches() {
             </div>
           </div>
         </div>
-        <div class="feed-pts-badge">+20 pts</div>
+        ${isAdmin() ? `
+          <div class="feed-right-cluster">
+            <div class="feed-pts-badge">+20 pts</div>
+            ${adminTrashBtn}
+          </div>
+        ` : `<div class="feed-pts-badge">+20 pts</div>`}
       </div>
     `;
   }).join("");
@@ -1751,6 +1860,8 @@ function renderAdminPanel() {
   const pendingCountEl = document.getElementById("admin-pending-count");
   const playersCountEl = document.getElementById("admin-players-count");
   const pendingListEl = document.getElementById("admin-pending-matches-list");
+  const historyListEl = document.getElementById("admin-history-matches-list");
+  const historyCountEl = document.getElementById("admin-history-count");
   const playersListEl = document.getElementById("admin-players-list");
   const searchVal = (document.getElementById("admin-player-search")?.value || "").trim().toLowerCase();
 
@@ -1759,11 +1870,19 @@ function renderAdminPanel() {
     return st === "pending" || st === "rejecting";
   });
 
+  const resolvedMatches = AppState.matches
+    .filter(m => {
+      const st = normalizeMatchStatus(m.status);
+      return st === "approved" || st === "rejected";
+    })
+    .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+
   const bannedCount = AppState.players.filter(p => p.isBanned === true).length;
 
   if (statPendingEl) statPendingEl.textContent = pendingMatches.length;
   if (statPlayersEl) statPlayersEl.textContent = AppState.players.length;
   if (pendingCountEl) pendingCountEl.textContent = `${pendingMatches.length} pending`;
+  if (historyCountEl) historyCountEl.textContent = `${resolvedMatches.length} match${resolvedMatches.length === 1 ? "" : "es"}`;
   if (playersCountEl) {
     playersCountEl.textContent = bannedCount > 0
       ? `${AppState.players.length} accounts (${bannedCount} banned)`
@@ -1824,6 +1943,56 @@ function renderAdminPanel() {
                   <path d="M19 6l-1 14H6L5 6"/>
                 </svg>
                 <span>Delete Match</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  // Render Verified & Resolved Matches History Manager
+  if (historyListEl) {
+    if (resolvedMatches.length === 0) {
+      historyListEl.innerHTML = `
+        <div class="empty-state-card">
+          <div class="empty-icon">📋</div>
+          <h4>No Resolved Matches</h4>
+          <p>Approved and rejected matches will appear here for admin moderation.</p>
+        </div>
+      `;
+    } else {
+      historyListEl.innerHTML = resolvedMatches.map(match => {
+        const subId = getSubmitterId(match);
+        const oppId = getOpponentId(match);
+        const winId = getWinnerId(match);
+        const loseId = getLoserId(match);
+        const winName = getPlayerById(winId)?.name || match.winnerName || (winId === subId ? match.submitterName : match.opponentName) || "Winner";
+        const loseName = getPlayerById(loseId)?.name || match.loserName || (loseId === oppId ? match.opponentName : match.submitterName) || "Loser";
+        const st = normalizeMatchStatus(match.status);
+        const isApproved = st === "approved";
+        const timeAgo = formatTimeAgo(toDateObj(match.createdAt));
+
+        return `
+          <div class="approval-card admin-history-card">
+            <div class="approval-card-top">
+              <div>
+                <strong>${escapeHtml(winName)} <span style="font-weight:500; color:var(--text-muted);">vs.</span> ${escapeHtml(loseName)}</strong>
+                <div class="lb-sub">${escapeHtml(match.notes || "Campus match")} • ${timeAgo}</div>
+              </div>
+              <span class="status-badge-pill ${isApproved ? "status-approved" : "status-rejected"}">
+                ${isApproved ? "Approved (+20)" : "Rejected"}
+              </span>
+            </div>
+
+            <div class="admin-history-actions">
+              ${isApproved ? `
+                <button type="button" class="btn-admin-revert-del" onclick="adminDeleteMatchAndRevert('${match.id}')">
+                  ↩️ Delete &amp; Revert Stats
+                </button>
+              ` : ""}
+              <button type="button" class="btn-admin-del-only" onclick="adminDeleteMatch('${match.id}')">
+                🗑️ Delete Only
               </button>
             </div>
           </div>
@@ -2270,6 +2439,8 @@ window.logoutUser = logoutUser;
 window.switchTab = switchTab;
 window.adminForceApprove = adminForceApprove;
 window.adminDeleteMatch = adminDeleteMatch;
+window.adminDeleteMatchAndRevert = adminDeleteMatchAndRevert;
+window.adminQuickDeleteFeedMatch = adminQuickDeleteFeedMatch;
 window.adminAdjustPoints = adminAdjustPoints;
 window.adminSetCustomPoints = adminSetCustomPoints;
 window.adminToggleBanPlayer = adminToggleBanPlayer;
@@ -2289,6 +2460,8 @@ window.cub8Ball = {
   openLoginModal,
   adminForceApprove,
   adminDeleteMatch,
+  adminDeleteMatchAndRevert,
+  adminQuickDeleteFeedMatch,
   adminAdjustPoints,
   adminSetCustomPoints,
   adminToggleBanPlayer,

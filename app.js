@@ -105,6 +105,11 @@ function normalizeMatchStatus(status) {
   return (status || "pending").toLowerCase();
 }
 
+function isApprovedMatchStatus(status) {
+  const st = normalizeMatchStatus(status);
+  return st === "approved" || st === "verified";
+}
+
 function getSubmitterId(match) {
   return match.submittedBy || match.submitterUid;
 }
@@ -178,14 +183,16 @@ function startFirestoreListeners() {
   }
 
   if (!unsubscribeMatches) {
-    const matchesQuery = query(collection(db, "matches"), orderBy("createdAt", "desc"));
+    const matchesRef = collection(db, "matches");
     unsubscribeMatches = onSnapshot(
-      matchesQuery,
+      matchesRef,
       (snapshot) => {
-        AppState.matches = snapshot.docs.map(docSnap => ({
-          id: docSnap.id,
-          ...docSnap.data()
-        }));
+        AppState.matches = snapshot.docs
+          .map(docSnap => ({
+            id: docSnap.id,
+            ...docSnap.data()
+          }))
+          .sort((a, b) => toMillis(b.createdAt || b.approvedAt) - toMillis(a.createdAt || a.approvedAt));
         AppState.matchesLoaded = true;
         finalizeExpiredRejections();
         renderApp();
@@ -840,9 +847,8 @@ async function executeDeleteAndRevert(matchId) {
       }
 
       const data = matchSnap.data();
-      const status = normalizeMatchStatus(data.status);
 
-      if (status === "approved") {
+      if (isApprovedMatchStatus(data.status)) {
         const winnerId = getWinnerId(data);
         const loserId = getLoserId(data);
         const winnerRef = doc(db, "users", winnerId);
@@ -1200,7 +1206,7 @@ function renderLeaderboard() {
   });
 
   if (totalPlayersEl) totalPlayersEl.textContent = activePlayers.length;
-  const approvedMatchesCount = AppState.matches.filter(m => normalizeMatchStatus(m.status) === "approved").length;
+  const approvedMatchesCount = AppState.matches.filter(m => isApprovedMatchStatus(m.status)).length;
   if (totalMatchesEl) totalMatchesEl.textContent = approvedMatchesCount;
   if (topScoreEl) topScoreEl.textContent = sortedPlayers.length > 0 ? sortedPlayers[0].points : 1000;
 
@@ -1366,7 +1372,7 @@ function renderRecentMatches() {
   if (!container) return;
 
   const approvedMatches = AppState.matches
-    .filter(m => normalizeMatchStatus(m.status) === "approved")
+    .filter(m => isApprovedMatchStatus(m.status))
     .sort((a, b) => toMillis(b.approvedAt || b.createdAt) - toMillis(a.approvedAt || a.createdAt))
     .slice(0, 6);
 
@@ -1687,7 +1693,7 @@ function renderApprovals() {
 
         let statusClass = "status-pending";
         let statusText = "Pending Opponent Approval";
-        if (st === "approved") {
+        if (isApprovedMatchStatus(st)) {
           statusClass = "status-approved";
           statusText = "Approved (+20 pts Winner)";
         } else if (isRejecting) {
@@ -1873,9 +1879,9 @@ function renderAdminPanel() {
   const resolvedMatches = AppState.matches
     .filter(m => {
       const st = normalizeMatchStatus(m.status);
-      return st === "approved" || st === "rejected";
+      return st === "approved" || st === "verified" || st === "rejected";
     })
-    .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+    .sort((a, b) => toMillis(b.createdAt || b.approvedAt) - toMillis(a.createdAt || a.approvedAt));
 
   const bannedCount = AppState.players.filter(p => p.isBanned === true).length;
 
@@ -1970,8 +1976,8 @@ function renderAdminPanel() {
         const winName = getPlayerById(winId)?.name || match.winnerName || (winId === subId ? match.submitterName : match.opponentName) || "Winner";
         const loseName = getPlayerById(loseId)?.name || match.loserName || (loseId === oppId ? match.opponentName : match.submitterName) || "Loser";
         const st = normalizeMatchStatus(match.status);
-        const isApproved = st === "approved";
-        const timeAgo = formatTimeAgo(toDateObj(match.createdAt));
+        const isApproved = isApprovedMatchStatus(st);
+        const timeAgo = formatTimeAgo(toDateObj(match.createdAt || match.approvedAt));
 
         return `
           <div class="approval-card admin-history-card">

@@ -84,6 +84,10 @@ function isAdmin() {
   return email === ADMIN_EMAIL;
 }
 
+function isCurrentUserBanned() {
+  return Boolean(AppState.currentUser?.isBanned === true);
+}
+
 function toMillis(ts) {
   if (!ts) return Date.now();
   if (typeof ts === "number") return ts;
@@ -145,6 +149,7 @@ function startFirestoreListeners() {
           return {
             uid: docSnap.id,
             ...data,
+            isBanned: Boolean(data.isBanned),
             points: typeof data.points === "number" ? data.points : 1000,
             wins: data.wins || 0,
             losses: data.losses || 0,
@@ -153,15 +158,13 @@ function startFirestoreListeners() {
         });
         AppState.usersLoaded = true;
 
-        // Keep currentUser synced with real-time snapshot
+        // Keep currentUser synced with real-time snapshot (including live soft-ban / unban updates)
         if (AppState.authUser) {
           const updatedProfile = AppState.players.find(p => p.uid === AppState.authUser.uid);
           if (updatedProfile) {
             AppState.currentUser = updatedProfile;
           } else if (AppState.currentUser && AppState.currentUser.uid === AppState.authUser.uid) {
-            // Account was deleted/removed by admin
             AppState.currentUser = null;
-            showToast("Your account profile is no longer on the leaderboard.", "warning");
           }
         }
 
@@ -223,13 +226,16 @@ function initAuthListener() {
         const data = userSnap.data();
         const expectedRole = fbUser.email === ADMIN_EMAIL ? "admin" : (data.role || "player");
 
-        // Sync latest Google photoURL / role if changed
+        // Sync latest Google photoURL / role / default isBanned if missing
         const updates = {};
         if (fbUser.photoURL && data.photoURL !== fbUser.photoURL) {
           updates.photoURL = fbUser.photoURL;
         }
         if (fbUser.email === ADMIN_EMAIL && data.role !== "admin") {
           updates.role = "admin";
+        }
+        if (typeof data.isBanned !== "boolean") {
+          updates.isBanned = false;
         }
         if (Object.keys(updates).length > 0) {
           updateDoc(userRef, updates).catch(err => console.warn("Profile metadata sync skipped:", err));
@@ -238,6 +244,7 @@ function initAuthListener() {
         AppState.currentUser = {
           uid: userSnap.id,
           ...data,
+          isBanned: Boolean(data.isBanned),
           photoURL: fbUser.photoURL || data.photoURL || null,
           role: expectedRole
         };
@@ -335,6 +342,7 @@ async function saveStudentProfile(profileData) {
       wins: 0,
       losses: 0,
       matchesPlayed: 0,
+      isBanned: false,
       photoURL: photoURL || null,
       email,
       role: userRole,
@@ -397,6 +405,11 @@ async function submitMatch(matchData) {
     return false;
   }
 
+  if (isCurrentUserBanned()) {
+    showToast("Account Suspended by Admin. Contact the CUB 8-Ball Admin to appeal.", "error");
+    return false;
+  }
+
   if (!opponentId) {
     showToast("Please select an opponent.", "error");
     return false;
@@ -408,8 +421,8 @@ async function submitMatch(matchData) {
   }
 
   const opponent = getPlayerById(opponentId);
-  if (!opponent) {
-    showToast("Selected opponent not found.", "error");
+  if (!opponent || opponent.isBanned === true) {
+    showToast("Selected opponent is unavailable.", "error");
     return false;
   }
 
@@ -481,6 +494,11 @@ async function approveMatch(matchId) {
   if (!AppState.currentUser) {
     showToast("Please sign in with Google to approve matches.", "error");
     openLoginModal();
+    return false;
+  }
+
+  if (isCurrentUserBanned()) {
+    showToast("Account Suspended by Admin. Contact the CUB 8-Ball Admin to appeal.", "error");
     return false;
   }
 
@@ -561,6 +579,11 @@ async function rejectMatch(matchId) {
     return false;
   }
 
+  if (isCurrentUserBanned()) {
+    showToast("Account Suspended by Admin. Contact the CUB 8-Ball Admin to appeal.", "error");
+    return false;
+  }
+
   const match = AppState.matches.find(m => m.id === matchId);
   if (!match) return false;
 
@@ -596,6 +619,11 @@ async function undoRejectMatch(matchId) {
   if (!AppState.currentUser) {
     showToast("Please sign in with Google first.", "error");
     openLoginModal();
+    return false;
+  }
+
+  if (isCurrentUserBanned()) {
+    showToast("Account Suspended by Admin. Contact the CUB 8-Ball Admin to appeal.", "error");
     return false;
   }
 
@@ -849,31 +877,66 @@ async function adminSetCustomPoints(uid) {
   }
 }
 
-async function adminRemovePlayer(uid) {
+async function adminToggleBanPlayer(uid) {
   if (!isAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     return false;
   }
 
   if (uid === AppState.currentUser?.uid) {
-    showToast("You cannot remove your own admin account.", "warning");
+    showToast("You cannot suspend your own admin account.", "warning");
     return false;
   }
 
   const player = getPlayerById(uid);
   if (!player) return false;
 
-  if (!confirm(`Remove / ban "${player.name}" (${player.studentId}) from the leaderboard? This deletes their user document.`)) {
+  const nextBanState = !Boolean(player.isBanned);
+
+  try {
+    await updateDoc(doc(db, "users", uid), {
+      isBanned: nextBanState
+    });
+    if (nextBanState) {
+      showToast(`Suspended ${player.name}. Hidden from leaderboard (stats preserved).`, "warning");
+    } else {
+      showToast(`Unbanned ${player.name}! Restored to leaderboard with ${player.points} pts.`, "success");
+    }
+    return true;
+  } catch (err) {
+    console.error("Admin toggle ban failed:", err);
+    showToast("Failed to update suspension status.", "error");
+    return false;
+  }
+}
+
+async function adminResetPlayerStats(uid) {
+  if (!isAdmin()) {
+    showToast("Access denied: Admin privileges required.", "error");
+    return false;
+  }
+
+  const player = getPlayerById(uid);
+  if (!player) return false;
+
+  if (!confirm(`Reset all stats for "${player.name}" (${player.studentId})?\n\nThis will set their Points to 1000, Wins to 0, and Losses to 0.`)) {
     return false;
   }
 
   try {
-    await deleteDoc(doc(db, "users", uid));
-    showToast(`Removed ${player.name} from the leaderboard.`, "warning");
+    await updateDoc(doc(db, "users", uid), {
+      points: 1000,
+      wins: 0,
+      losses: 0,
+      matchesPlayed: 0
+    });
+    const customInput = document.getElementById(`admin-custom-pts-${uid}`);
+    if (customInput) customInput.value = "";
+    showToast(`Reset ${player.name}'s stats to 1000 pts, 0W–0L.`, "info");
     return true;
   } catch (err) {
-    console.error("Admin remove player failed:", err);
-    showToast("Failed to remove account.", "error");
+    console.error("Admin reset player stats failed:", err);
+    showToast("Failed to reset player stats.", "error");
     return false;
   }
 }
@@ -918,6 +981,7 @@ async function adminResetSeasonPoints() {
 function renderApp() {
   renderHeaderAuth();
   renderAdminVisibility();
+  renderSuspensionBanner();
   renderLeaderboard();
   renderRecentMatches();
   renderSubmitMatchView();
@@ -927,6 +991,31 @@ function renderApp() {
     renderAdminPanel();
   }
   updateBadgeCounters();
+}
+
+function renderSuspensionBanner() {
+  const appContainer = document.getElementById("app-container");
+  const mainBody = document.getElementById("main-content");
+  if (!appContainer || !mainBody) return;
+
+  let banner = document.getElementById("suspension-banner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "suspension-banner";
+    banner.className = "suspension-banner hidden";
+    banner.setAttribute("role", "alert");
+    banner.innerHTML = `
+      <div class="suspension-banner-inner">
+        <span class="suspension-icon" aria-hidden="true">🚫</span>
+        <div class="suspension-text">
+          <strong>Account Suspended by Admin.</strong> Contact the CUB 8-Ball Admin to appeal.
+        </div>
+      </div>
+    `;
+    appContainer.insertBefore(banner, mainBody);
+  }
+
+  banner.classList.toggle("hidden", !isCurrentUserBanned());
 }
 
 function renderAdminVisibility() {
@@ -986,7 +1075,10 @@ function renderLeaderboard() {
   const activeDept = AppState.activeDept || "ALL";
   const isFiltered = Boolean(queryText) || activeDept !== "ALL";
 
-  const sortedPlayers = [...AppState.players].sort((a, b) => {
+  // Soft-ban filter: exclude suspended accounts from public rankings while preserving their Firestore stats
+  const activePlayers = AppState.players.filter(p => p.isBanned !== true);
+
+  const sortedPlayers = [...activePlayers].sort((a, b) => {
     if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
     const aPlayed = getMatchesPlayed(a);
     const bPlayed = getMatchesPlayed(b);
@@ -995,7 +1087,7 @@ function renderLeaderboard() {
     return bRate - aRate;
   });
 
-  if (totalPlayersEl) totalPlayersEl.textContent = AppState.players.length;
+  if (totalPlayersEl) totalPlayersEl.textContent = activePlayers.length;
   const approvedMatchesCount = AppState.matches.filter(m => normalizeMatchStatus(m.status) === "approved").length;
   if (totalMatchesEl) totalMatchesEl.textContent = approvedMatchesCount;
   if (topScoreEl) topScoreEl.textContent = sortedPlayers.length > 0 ? sortedPlayers[0].points : 1000;
@@ -1214,6 +1306,10 @@ function renderSubmitMatchView() {
   const subAvatar = document.getElementById("submit-curr-avatar");
   const subName = document.getElementById("submit-curr-name");
   const subId = document.getElementById("submit-curr-id");
+  const submitBtn = document.getElementById("btn-submit-match");
+  const oppSearch = document.getElementById("opponent-search-input");
+  const oppToggle = document.getElementById("toggle-dropdown-btn");
+  const notesInput = document.getElementById("match-notes");
 
   if (!AppState.currentUser) {
     if (loginPrompt) loginPrompt.classList.remove("hidden");
@@ -1228,7 +1324,21 @@ function renderSubmitMatchView() {
   if (subName) subName.textContent = AppState.currentUser.name;
   if (subId) subId.textContent = `ID: ${AppState.currentUser.studentId} • ${AppState.currentUser.department || "CUB"}`;
 
-  renderOpponentsDropdown(document.getElementById("opponent-search-input")?.value || "");
+  const suspended = isCurrentUserBanned();
+  if (matchForm) matchForm.classList.toggle("form-suspended", suspended);
+  if (oppSearch) oppSearch.disabled = suspended;
+  if (oppToggle) oppToggle.disabled = suspended;
+  if (notesInput) notesInput.disabled = suspended;
+  if (submitBtn && !submitBtn.classList.contains("is-submitting")) {
+    submitBtn.disabled = suspended;
+    submitBtn.classList.toggle("btn-disabled-suspended", suspended);
+  }
+
+  if (suspended) {
+    clearSelectedOpponent();
+  } else {
+    renderOpponentsDropdown(oppSearch?.value || "");
+  }
 }
 
 function renderOpponentsDropdown(filterText = "") {
@@ -1237,7 +1347,7 @@ function renderOpponentsDropdown(filterText = "") {
 
   const currentUid = AppState.currentUser?.uid;
   const filtered = AppState.players.filter(p => {
-    if (p.uid === currentUid) return false;
+    if (p.uid === currentUid || p.isBanned === true) return false;
     if (!filterText) return true;
     const q = filterText.toLowerCase();
     return (p.name || "").toLowerCase().includes(q) || (p.studentId || "").toLowerCase().includes(q);
@@ -1377,24 +1487,28 @@ function renderApprovals() {
           ? `<span class="status-badge-pill status-rejecting" data-countdown-inbox="${match.id}">⏳ Rejecting in ${formatCountdown(match.rejectExpiresAt)}</span>`
           : `<span class="approval-time-badge">${timeAgo}</span>`;
 
+        const suspended = isCurrentUserBanned();
+        const disabledAttr = suspended ? 'disabled title="Account Suspended by Admin"' : "";
+        const disabledCls = suspended ? "btn-disabled-suspended" : "";
+
         const actionsSection = isRejecting
           ? `
             <div class="approval-undo-row">
               <div class="undo-grace-note">Disputed • Rejection finalizes automatically when timer hits 00:00</div>
-              <button type="button" class="btn-undo-reject" onclick="undoRejectMatch('${match.id}')">
+              <button type="button" class="btn-undo-reject ${disabledCls}" ${disabledAttr} onclick="undoRejectMatch('${match.id}')">
                 <span>↩️ Undo Rejection</span>
               </button>
             </div>
           `
           : `
             <div class="approval-actions-row">
-              <button type="button" class="btn-approve" onclick="approveMatch('${match.id}')">
+              <button type="button" class="btn-approve ${disabledCls}" ${disabledAttr} onclick="approveMatch('${match.id}')">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
                 <span>Approve Result</span>
               </button>
-              <button type="button" class="btn-reject" onclick="rejectMatch('${match.id}')">
+              <button type="button" class="btn-reject ${disabledCls}" ${disabledAttr} onclick="rejectMatch('${match.id}')">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                   <line x1="18" y1="6" x2="6" y2="18"/>
                   <line x1="6" y1="6" x2="18" y2="18"/>
@@ -1536,14 +1650,16 @@ function renderProfile() {
   if (logoutBtn) logoutBtn.classList.remove("hidden");
 
   const u = AppState.currentUser;
-  const sorted = [...AppState.players].sort((a, b) => (b.points || 0) - (a.points || 0));
-  const myRank = sorted.findIndex(p => p.uid === u.uid) + 1;
+  const activeSorted = AppState.players
+    .filter(p => p.isBanned !== true)
+    .sort((a, b) => (b.points || 0) - (a.points || 0));
+  const myRank = u.isBanned ? 0 : (activeSorted.findIndex(p => p.uid === u.uid) + 1);
   const played = getMatchesPlayed(u);
   const wins = u.wins || 0;
   const losses = u.losses || 0;
 
   if (pAvatar) pAvatar.innerHTML = renderAvatarHTML(u);
-  if (pRank) pRank.textContent = `#${myRank > 0 ? myRank : "-"}`;
+  if (pRank) pRank.textContent = u.isBanned ? "BANNED" : `#${myRank > 0 ? myRank : "-"}`;
   if (pName) pName.textContent = u.name;
   if (pId) pId.textContent = `ID: ${u.studentId}`;
   if (pDept) pDept.textContent = u.department || "CUB Student";
@@ -1632,10 +1748,16 @@ function renderAdminPanel() {
     return st === "pending" || st === "rejecting";
   });
 
+  const bannedCount = AppState.players.filter(p => p.isBanned === true).length;
+
   if (statPendingEl) statPendingEl.textContent = pendingMatches.length;
   if (statPlayersEl) statPlayersEl.textContent = AppState.players.length;
   if (pendingCountEl) pendingCountEl.textContent = `${pendingMatches.length} pending`;
-  if (playersCountEl) playersCountEl.textContent = `${AppState.players.length} accounts`;
+  if (playersCountEl) {
+    playersCountEl.textContent = bannedCount > 0
+      ? `${AppState.players.length} accounts (${bannedCount} banned)`
+      : `${AppState.players.length} accounts`;
+  }
 
   // Render All Pending Matches Across Campus
   if (pendingListEl) {
@@ -1721,8 +1843,9 @@ function renderAdminPanel() {
     } else {
       playersListEl.innerHTML = filteredPlayers.map(p => {
         const isSelf = p.uid === AppState.currentUser?.uid;
+        const banned = p.isBanned === true;
         return `
-          <div class="admin-player-row">
+          <div class="admin-player-row ${banned ? "is-banned-row" : ""}">
             <div class="admin-player-top">
               <div class="admin-player-meta">
                 <div class="avatar-sm">${renderAvatarHTML(p)}</div>
@@ -1730,6 +1853,7 @@ function renderAdminPanel() {
                   <div class="admin-player-name-row">
                     <strong>${escapeHtml(p.name)}</strong>
                     ${p.role === "admin" ? `<span class="admin-role-pill">Admin</span>` : ""}
+                    ${banned ? `<span class="admin-banned-pill">BANNED</span>` : ""}
                   </div>
                   <div class="lb-sub">${escapeHtml(p.studentId)} • ${escapeHtml(p.department || "CUB")} • ${p.wins || 0}W-${p.losses || 0}L</div>
                   <div class="lb-sub" style="font-size:0.68rem;">${escapeHtml(p.email || "")}</div>
@@ -1747,9 +1871,14 @@ function renderAdminPanel() {
                   <button type="button" class="btn-admin-set" onclick="adminSetCustomPoints('${p.uid}')">Set</button>
                 </div>
               </div>
-              ${isSelf ? "" : `
-                <button type="button" class="btn-admin-ban" onclick="adminRemovePlayer('${p.uid}')">Remove / Ban</button>
-              `}
+              <div class="admin-moderation-btns">
+                <button type="button" class="btn-admin-reset-stats" onclick="adminResetPlayerStats('${p.uid}')">Reset Stats</button>
+                ${isSelf ? "" : `
+                  <button type="button" class="${banned ? "btn-admin-unban" : "btn-admin-ban"}" onclick="adminToggleBanPlayer('${p.uid}')">
+                    ${banned ? "Unban" : "Ban"}
+                  </button>
+                `}
+              </div>
             </div>
           </div>
         `;
@@ -2099,7 +2228,9 @@ window.adminForceApprove = adminForceApprove;
 window.adminDeleteMatch = adminDeleteMatch;
 window.adminAdjustPoints = adminAdjustPoints;
 window.adminSetCustomPoints = adminSetCustomPoints;
-window.adminRemovePlayer = adminRemovePlayer;
+window.adminToggleBanPlayer = adminToggleBanPlayer;
+window.adminResetPlayerStats = adminResetPlayerStats;
+window.adminRemovePlayer = adminToggleBanPlayer;
 window.adminResetSeasonPoints = adminResetSeasonPoints;
 
 window.cub8Ball = {
@@ -2116,6 +2247,7 @@ window.cub8Ball = {
   adminDeleteMatch,
   adminAdjustPoints,
   adminSetCustomPoints,
-  adminRemovePlayer,
+  adminToggleBanPlayer,
+  adminResetPlayerStats,
   adminResetSeasonPoints
 };

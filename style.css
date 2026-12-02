@@ -2935,6 +2935,90 @@ input:-webkit-autofill:focus {
   cursor: pointer;
 }
 
+/* Full-Width Account Suspension Banner */
+.suspension-banner {
+  width: 100%;
+  background: linear-gradient(90deg, #991b1b 0%, #dc2626 100%);
+  color: #ffffff;
+  border-bottom: 2px solid #7f1d1d;
+  padding: 0.75rem 1.25rem;
+  position: relative;
+  z-index: 45;
+  box-shadow: 0 2px 8px rgba(153, 27, 27, 0.25);
+}
+
+.suspension-banner-inner {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.suspension-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.suspension-text strong {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.form-suspended {
+  opacity: 0.62;
+  pointer-events: none;
+  filter: grayscale(0.25);
+}
+
+.btn-disabled-suspended,
+button.btn-disabled-suspended {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  box-shadow: none !important;
+}
+
+.admin-player-row.is-banned-row {
+  background-color: #fff5f5;
+  border-color: #fecaca;
+}
+
+.admin-banned-pill {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-full);
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.admin-moderation-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.btn-admin-reset-stats {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.36rem 0.64rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
 .btn-admin-ban {
   background-color: transparent;
   border: 1px solid var(--red-border);
@@ -2948,9 +3032,32 @@ input:-webkit-autofill:focus {
   transition: background-color 0.15s ease;
 }
 
+.btn-admin-unban {
+  background-color: var(--green-bg);
+  border: 1px solid var(--green-border);
+  color: var(--green-text);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.36rem 0.72rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .btn-admin-reset-stats:hover {
+    background-color: #fffbeb;
+    border-color: var(--amber-border);
+    color: var(--amber-text);
+  }
+
   .btn-admin-ban:hover {
     background-color: var(--red-bg);
+  }
+
+  .btn-admin-unban:hover {
+    background-color: #dcfce7;
   }
 }
 

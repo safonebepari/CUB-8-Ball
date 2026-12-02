@@ -169,10 +169,10 @@
             <p class="hero-desc">Track verified campus matches, climb the university ladder, and hold the #1 spot.</p>
             
             <div class="hero-quick-stats">
-              <div class="stat-box">
+              <button type="button" class="stat-box stat-box-clickable" id="playersStatCard" aria-label="Scroll to Player Rankings">
                 <span class="stat-num" id="stat-total-players">0</span>
-                <span class="stat-lbl">Players</span>
-              </div>
+                <span class="stat-lbl">Players <span class="stat-arrow-cue" aria-hidden="true">↓</span></span>
+              </button>
               <div class="stat-box">
                 <span class="stat-num" id="stat-total-matches">0</span>
                 <span class="stat-lbl">Ranked Matches</span>
@@ -212,7 +212,7 @@
         </div>
 
         <!-- Leaderboard Table List -->
-        <div class="section-heading-row">
+        <div class="section-heading-row player-rankings-header" id="playerRankingsSection">
           <h3 class="section-heading">Player Rankings</h3>
           <span class="sub-counter" id="players-count-label">Showing all players</span>
         </div>

@@ -2117,6 +2117,26 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Hero PLAYERS 3D Card -> Smooth scroll to Player Rankings
+  const playersStatCard = document.getElementById("playersStatCard");
+  if (playersStatCard) {
+    playersStatCard.addEventListener("click", () => {
+      const rankingsSection = document.getElementById("playerRankingsSection");
+      const leaderboardList = document.getElementById("leaderboard-container");
+      if (rankingsSection) {
+        rankingsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      if (leaderboardList) {
+        leaderboardList.classList.remove("rankings-highlight");
+        void leaderboardList.offsetWidth; // Restart CSS animation cleanly
+        leaderboardList.classList.add("rankings-highlight");
+        setTimeout(() => {
+          leaderboardList.classList.remove("rankings-highlight");
+        }, 1200);
+      }
+    });
+  }
+
   // Header & Modal Google Sign-In Triggers
   document.getElementById("btn-open-login")?.addEventListener("click", signInWithGoogle);
   document.getElementById("btn-google-signin-modal")?.addEventListener("click", signInWithGoogle);

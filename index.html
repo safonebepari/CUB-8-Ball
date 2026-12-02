@@ -169,10 +169,17 @@
             <p class="hero-desc">Track verified campus matches, climb the university ladder, and hold the #1 spot.</p>
             
             <div class="hero-quick-stats">
-              <div class="stat-box">
-                <span class="stat-num" id="stat-total-players">0</span>
-                <span class="stat-lbl">Players</span>
-              </div>
+              <button type="button" id="playersStatCard" class="stat-box stat-box-interactive" aria-label="Scroll to Player Rankings">
+                <span class="stat-left-icon" aria-hidden="true">🎱</span>
+                <span class="stat-center-stack">
+                  <span class="stat-num" id="stat-total-players">0</span>
+                  <span class="stat-lbl">Players</span>
+                </span>
+                <span class="stat-action-pill">
+                  <span class="pill-text-full">View List</span>
+                  <span class="pill-arrow">↓</span>
+                </span>
+              </button>
               <div class="stat-box">
                 <span class="stat-num" id="stat-total-matches">0</span>
                 <span class="stat-lbl">Ranked Matches</span>
@@ -212,7 +219,7 @@
         </div>
 
         <!-- Leaderboard Table List -->
-        <div class="section-heading-row">
+        <div id="playerRankingsSection" class="section-heading-row player-rankings-header">
           <h3 class="section-heading">Player Rankings</h3>
           <span class="sub-counter" id="players-count-label">Showing all players</span>
         </div>
@@ -669,9 +676,12 @@
             type="text" 
             id="onboard-student-id" 
             class="form-control" 
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="11"
             placeholder="e.g. 261-115-01 or 261-115-001" 
-            pattern="[0-9]{3}-[0-9]{3}-[0-9]+" 
-            title="Format: XXX-XXX- followed by 1 or more digits (e.g. 261-115-01 or 261-115-123456)"
+            pattern="[0-9]{3}-[0-9]{3}-[0-9]{1,3}" 
+            title="Format: XXX-XXX-XX or XXX-XXX-XXX (e.g. 261-115-01 or 261-115-001)"
             required
           >
           <span class="input-hint">⚠️ Locked permanently after saving for fair-play rank tracking.</span>

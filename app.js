@@ -296,6 +296,13 @@ async function signInWithGoogle() {
   }
 }
 
+function formatStudentId(rawValue) {
+  const digits = String(rawValue || "").replace(/\D/g, "").slice(0, 9);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
 async function saveStudentProfile(profileData) {
   const { uid, email, name, studentId, department, photoURL } = profileData;
 
@@ -304,7 +311,11 @@ async function saveStudentProfile(profileData) {
     return false;
   }
 
-  const normalizedId = studentId.trim();
+  const normalizedId = formatStudentId(studentId);
+  if (!/^[0-9]{3}-[0-9]{3}-[0-9]{1,3}$/.test(normalizedId)) {
+    showToast("Please enter a valid CUB Student ID (e.g. 261-115-01 or 261-115-001).", "error");
+    return false;
+  }
 
   // Check duplicate Student ID across current players and Firestore
   const localDup = AppState.players.find(
@@ -2112,13 +2123,26 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-close-login")?.addEventListener("click", () => closeModal("modal-login"));
   document.getElementById("btn-back-onboarding")?.addEventListener("click", cancelOnboardingAndSignOut);
 
+  // Real-Time Student ID Auto-Formatting (XXX-XXX-XXX)
+  const onboardIdInput = document.getElementById("onboard-student-id");
+  if (onboardIdInput) {
+    onboardIdInput.addEventListener("input", () => {
+      const formatted = formatStudentId(onboardIdInput.value);
+      if (onboardIdInput.value !== formatted) {
+        onboardIdInput.value = formatted;
+      }
+    });
+  }
+
   // Onboarding Form Submit
   document.getElementById("onboarding-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!pendingOnboardingData) return;
 
     const name = document.getElementById("onboard-name").value.trim();
-    const studentId = document.getElementById("onboard-student-id").value.trim();
+    const rawStudentId = document.getElementById("onboard-student-id").value;
+    const studentId = formatStudentId(rawStudentId);
+    if (onboardIdInput) onboardIdInput.value = studentId;
     const dept = document.getElementById("onboard-dept").value.trim();
 
     saveStudentProfile({

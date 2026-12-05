@@ -53,7 +53,8 @@ const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
-const ADMIN_EMAIL = "safonebepari@gmail.com";
+const SUPER_ADMIN_EMAIL = "safonebepari@gmail.com";
+const FACULTY_ADMIN_EMAIL = "hasanuzzaman@cub.edu.bd";
 const REJECT_GRACE_PERIOD_MS = 20 * 60 * 1000;
 
 let rejectionTimerId = null;
@@ -79,9 +80,62 @@ const AppState = {
    Role & Normalization Helpers
    =================================================================== */
 
+function getCurrentEmail() {
+  return (AppState.currentUser?.email || AppState.authUser?.email || "").toLowerCase();
+}
+
+function isSuperAdmin() {
+  return getCurrentEmail() === SUPER_ADMIN_EMAIL;
+}
+
+function isFacultyAdmin() {
+  return getCurrentEmail() === FACULTY_ADMIN_EMAIL;
+}
+
+function isStudentAdmin() {
+  return !isSuperAdmin() && !isFacultyAdmin() && Boolean(AppState.currentUser?.isStudentAdmin === true);
+}
+
+function isFullAdmin() {
+  return isSuperAdmin() || isFacultyAdmin();
+}
+
+function isAnyAdmin() {
+  return isFullAdmin() || isStudentAdmin();
+}
+
+// Legacy alias kept for full-admin checks (Force Approve, Match Delete, Ban, Season Reset)
 function isAdmin() {
-  const email = (AppState.currentUser?.email || AppState.authUser?.email || "").toLowerCase();
-  return email === ADMIN_EMAIL;
+  return isFullAdmin();
+}
+
+function isPlayerAccount(user) {
+  if (!user) return false;
+  const email = (user.email || "").toLowerCase();
+  if (email === FACULTY_ADMIN_EMAIL) return false;
+  if (user.isPlayer === false) return false;
+  if (user.role === "faculty") return false;
+  return true;
+}
+
+function canManagePointsFor(targetPlayer) {
+  if (!targetPlayer) return false;
+  const targetEmail = (targetPlayer.email || "").toLowerCase();
+  if (isSuperAdmin()) return true;
+  if (isFacultyAdmin()) return targetEmail !== SUPER_ADMIN_EMAIL;
+  if (isStudentAdmin()) {
+    return targetEmail !== SUPER_ADMIN_EMAIL &&
+      targetEmail !== FACULTY_ADMIN_EMAIL &&
+      isPlayerAccount(targetPlayer);
+  }
+  return false;
+}
+
+function canModerateAccount(targetPlayer) {
+  if (!targetPlayer || !isFullAdmin()) return false;
+  const targetEmail = (targetPlayer.email || "").toLowerCase();
+  if (isFacultyAdmin() && targetEmail === SUPER_ADMIN_EMAIL) return false;
+  return true;
 }
 
 function isCurrentUserBanned() {
@@ -145,22 +199,25 @@ function getMatchesPlayed(player) {
 
 function startFirestoreListeners() {
   if (!unsubscribeUsers) {
-    const usersQuery = query(collection(db, "users"), orderBy("points", "desc"));
+    const usersRef = collection(db, "users");
     unsubscribeUsers = onSnapshot(
-      usersQuery,
+      usersRef,
       (snapshot) => {
-        AppState.players = snapshot.docs.map(docSnap => {
-          const data = docSnap.data();
-          return {
-            uid: docSnap.id,
-            ...data,
-            isBanned: Boolean(data.isBanned),
-            points: typeof data.points === "number" ? data.points : 1000,
-            wins: data.wins || 0,
-            losses: data.losses || 0,
-            matchesPlayed: typeof data.matchesPlayed === "number" ? data.matchesPlayed : (data.wins || 0) + (data.losses || 0)
-          };
-        });
+        AppState.players = snapshot.docs
+          .map(docSnap => {
+            const data = docSnap.data();
+            return {
+              uid: docSnap.id,
+              ...data,
+              isBanned: Boolean(data.isBanned),
+              isStudentAdmin: Boolean(data.isStudentAdmin),
+              points: typeof data.points === "number" ? data.points : 1000,
+              wins: data.wins || 0,
+              losses: data.losses || 0,
+              matchesPlayed: typeof data.matchesPlayed === "number" ? data.matchesPlayed : (data.wins || 0) + (data.losses || 0)
+            };
+          })
+          .sort((a, b) => (b.points || 0) - (a.points || 0));
         AppState.usersLoaded = true;
 
         // Keep currentUser synced with real-time snapshot (including live soft-ban / unban updates)
@@ -228,17 +285,56 @@ function initAuthListener() {
     try {
       const userRef = doc(db, "users", fbUser.uid);
       const userSnap = await getDoc(userRef);
+      const userEmail = (fbUser.email || "").toLowerCase();
+
+      // Frictionless Faculty Proctor Login (bypasses student onboarding completely)
+      if (userEmail === FACULTY_ADMIN_EMAIL) {
+        const facultyProfile = {
+          uid: fbUser.uid,
+          name: fbUser.displayName || "Dr. Hasanuzzaman",
+          email: FACULTY_ADMIN_EMAIL,
+          photoURL: fbUser.photoURL || null,
+          role: "faculty",
+          isPlayer: false,
+          isBanned: false,
+          isStudentAdmin: false,
+          department: "Head of CSE • Proctor",
+          avatar: "HZ"
+        };
+
+        if (!userSnap.exists()) {
+          await setDoc(userRef, {
+            ...facultyProfile,
+            createdAt: serverTimestamp()
+          });
+        } else {
+          const existing = userSnap.data();
+          const syncUpdates = {};
+          if (existing.role !== "faculty") syncUpdates.role = "faculty";
+          if (existing.isPlayer !== false) syncUpdates.isPlayer = false;
+          if (fbUser.photoURL && existing.photoURL !== fbUser.photoURL) syncUpdates.photoURL = fbUser.photoURL;
+          if (Object.keys(syncUpdates).length > 0) {
+            await updateDoc(userRef, syncUpdates).catch(err => console.warn("Faculty sync skipped:", err));
+          }
+        }
+
+        AppState.currentUser = facultyProfile;
+        closeModal("modal-login");
+        closeModal("modal-onboarding");
+        renderApp();
+        return;
+      }
 
       if (userSnap.exists()) {
         const data = userSnap.data();
-        const expectedRole = fbUser.email === ADMIN_EMAIL ? "admin" : (data.role || "player");
+        const expectedRole = userEmail === SUPER_ADMIN_EMAIL ? "admin" : (data.role || "player");
 
         // Sync latest Google photoURL / role / default isBanned if missing
         const updates = {};
         if (fbUser.photoURL && data.photoURL !== fbUser.photoURL) {
           updates.photoURL = fbUser.photoURL;
         }
-        if (fbUser.email === ADMIN_EMAIL && data.role !== "admin") {
+        if (userEmail === SUPER_ADMIN_EMAIL && data.role !== "admin") {
           updates.role = "admin";
         }
         if (typeof data.isBanned !== "boolean") {
@@ -252,6 +348,7 @@ function initAuthListener() {
           uid: userSnap.id,
           ...data,
           isBanned: Boolean(data.isBanned),
+          isStudentAdmin: Boolean(data.isStudentAdmin),
           photoURL: fbUser.photoURL || data.photoURL || null,
           role: expectedRole
         };
@@ -284,10 +381,15 @@ async function signInWithGoogle() {
     const fbUser = result.user;
     closeModal("modal-login");
 
-    // Check if returning user so we can greet them right away
-    const userSnap = await getDoc(doc(db, "users", fbUser.uid));
-    if (userSnap.exists()) {
-      showToast(`Welcome back, ${userSnap.data().name || fbUser.displayName || "Player"}!`, "success");
+    // Check if returning user (or Faculty Proctor) so we can greet them right away
+    const fbEmail = (fbUser.email || "").toLowerCase();
+    if (fbEmail === FACULTY_ADMIN_EMAIL) {
+      showToast(`Welcome, ${fbUser.displayName || "Faculty Proctor"}!`, "success");
+    } else {
+      const userSnap = await getDoc(doc(db, "users", fbUser.uid));
+      if (userSnap.exists()) {
+        showToast(`Welcome back, ${userSnap.data().name || fbUser.displayName || "Player"}!`, "success");
+      }
     }
     return fbUser;
   } catch (err) {
@@ -349,7 +451,7 @@ async function saveStudentProfile(profileData) {
     }
 
     const initials = name.trim().split(/\s+/).map(n => n[0]).join("").substring(0, 2).toUpperCase() || "8B";
-    const userRole = email === ADMIN_EMAIL ? "admin" : "player";
+    const userRole = (email || "").toLowerCase() === SUPER_ADMIN_EMAIL ? "admin" : "player";
 
     const newUserDoc = {
       uid,
@@ -360,7 +462,9 @@ async function saveStudentProfile(profileData) {
       wins: 0,
       losses: 0,
       matchesPlayed: 0,
+      isPlayer: true,
       isBanned: false,
+      isStudentAdmin: false,
       photoURL: photoURL || null,
       email,
       role: userRole,
@@ -439,7 +543,7 @@ async function submitMatch(matchData) {
   }
 
   const opponent = getPlayerById(opponentId);
-  if (!opponent || opponent.isBanned === true) {
+  if (!opponent || opponent.isBanned === true || !isPlayerAccount(opponent)) {
     showToast("Selected opponent is unavailable.", "error");
     return false;
   }
@@ -937,7 +1041,7 @@ async function adminQuickDeleteFeedMatch(matchId) {
 }
 
 async function adminAdjustPoints(uid, delta) {
-  if (!isAdmin()) {
+  if (!isAnyAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     return false;
   }
@@ -945,6 +1049,11 @@ async function adminAdjustPoints(uid, delta) {
   const player = getPlayerById(uid);
   if (!player) {
     showToast("Player not found.", "error");
+    return false;
+  }
+
+  if (!canManagePointsFor(player)) {
+    showToast("Protected account: You do not have permission to edit this user.", "error");
     return false;
   }
 
@@ -965,7 +1074,7 @@ async function adminAdjustPoints(uid, delta) {
 }
 
 async function adminSetCustomPoints(uid) {
-  if (!isAdmin()) {
+  if (!isAnyAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     return false;
   }
@@ -982,6 +1091,11 @@ async function adminSetCustomPoints(uid) {
   const player = getPlayerById(uid);
   if (!player) return false;
 
+  if (!canManagePointsFor(player)) {
+    showToast("Protected account: You do not have permission to edit this user.", "error");
+    return false;
+  }
+
   try {
     await updateDoc(doc(db, "users", uid), {
       points: parsed
@@ -996,8 +1110,8 @@ async function adminSetCustomPoints(uid) {
 }
 
 async function adminToggleBanPlayer(uid) {
-  if (!isAdmin()) {
-    showToast("Access denied: Admin privileges required.", "error");
+  if (!isFullAdmin()) {
+    showToast("Access denied: Full Admin privileges required.", "error");
     return false;
   }
 
@@ -1008,6 +1122,11 @@ async function adminToggleBanPlayer(uid) {
 
   const player = getPlayerById(uid);
   if (!player) return false;
+
+  if (!canModerateAccount(player)) {
+    showToast("Protected account: Super Admin cannot be suspended.", "error");
+    return false;
+  }
 
   const nextBanState = !Boolean(player.isBanned);
 
@@ -1029,15 +1148,20 @@ async function adminToggleBanPlayer(uid) {
 }
 
 async function adminResetPlayerStats(uid) {
-  if (!isAdmin()) {
-    showToast("Access denied: Admin privileges required.", "error");
+  if (!isFullAdmin()) {
+    showToast("Access denied: Full Admin privileges required.", "error");
     return false;
   }
 
   const player = getPlayerById(uid);
   if (!player) return false;
 
-  if (!confirm(`Reset all stats for "${player.name}" (${player.studentId})?\n\nThis will set their Points to 1000, Wins to 0, and Losses to 0.`)) {
+  if (!canModerateAccount(player)) {
+    showToast("Protected account: Super Admin stats cannot be reset.", "error");
+    return false;
+  }
+
+  if (!confirm(`Reset all stats for "${player.name}" (${player.studentId || "Player"})?\n\nThis will set their Points to 1000, Wins to 0, and Losses to 0.`)) {
     return false;
   }
 
@@ -1059,9 +1183,48 @@ async function adminResetPlayerStats(uid) {
   }
 }
 
+async function adminToggleStudentAdmin(uid) {
+  if (!isSuperAdmin()) {
+    showToast("Access denied: Only Super Admin can manage Student Admin roles.", "error");
+    return false;
+  }
+
+  const player = getPlayerById(uid);
+  if (!player) return false;
+
+  if (!isPlayerAccount(player) || (player.email || "").toLowerCase() === SUPER_ADMIN_EMAIL) {
+    showToast("Only regular student accounts can be assigned Point Admin.", "warning");
+    return false;
+  }
+
+  const nextVal = !Boolean(player.isStudentAdmin);
+  const actionLabel = nextVal ? "promote" : "demote";
+
+  if (!confirm(`${nextVal ? "Make" : "Remove"} "${player.name}" (${player.studentId}) ${nextVal ? "a Point Admin (Student Moderator)" : "from Point Admin"}?`)) {
+    return false;
+  }
+
+  try {
+    await updateDoc(doc(db, "users", uid), {
+      isStudentAdmin: nextVal
+    });
+    showToast(
+      nextVal
+        ? `${player.name} promoted to Student Point Admin!`
+        : `Removed Point Admin access from ${player.name}.`,
+      "success"
+    );
+    return true;
+  } catch (err) {
+    console.error(`Failed to ${actionLabel} student admin:`, err);
+    showToast("Failed to update Student Admin role.", "error");
+    return false;
+  }
+}
+
 async function adminResetSeasonPoints() {
-  if (!isAdmin()) {
-    showToast("Access denied: Admin privileges required.", "error");
+  if (!isFullAdmin()) {
+    showToast("Access denied: Full Admin privileges required.", "error");
     return false;
   }
 
@@ -1071,19 +1234,25 @@ async function adminResetSeasonPoints() {
 
   try {
     const usersSnap = await getDocs(collection(db, "users"));
-    const docs = usersSnap.docs;
+    const playerDocs = usersSnap.docs.filter(d => {
+      const data = d.data();
+      const email = (data.email || "").toLowerCase();
+      if (email === FACULTY_ADMIN_EMAIL || data.isPlayer === false || data.role === "faculty") return false;
+      if (isFacultyAdmin() && email === SUPER_ADMIN_EMAIL) return false;
+      return true;
+    });
 
     // Firestore writeBatch supports up to 500 ops per batch
-    for (let i = 0; i < docs.length; i += 450) {
+    for (let i = 0; i < playerDocs.length; i += 450) {
       const batch = writeBatch(db);
-      const chunk = docs.slice(i, i + 450);
+      const chunk = playerDocs.slice(i, i + 450);
       chunk.forEach(d => {
         batch.update(d.ref, { points: 1000 });
       });
       await batch.commit();
     }
 
-    showToast(`Season reset complete! All ${docs.length} players set to 1000 pts.`, "success");
+    showToast(`Season reset complete! ${playerDocs.length} players set to 1000 pts.`, "success");
     return true;
   } catch (err) {
     console.error("Season reset failed:", err);
@@ -1105,7 +1274,7 @@ function renderApp() {
   renderSubmitMatchView();
   renderApprovals();
   renderProfile();
-  if (isAdmin()) {
+  if (isAnyAdmin()) {
     renderAdminPanel();
   }
   updateBadgeCounters();
@@ -1137,15 +1306,29 @@ function renderSuspensionBanner() {
 }
 
 function renderAdminVisibility() {
-  const adminAllowed = isAdmin();
+  const adminAllowed = isAnyAdmin();
+  const facultyMode = isFacultyAdmin();
+
   const pcTab = document.getElementById("pc-tab-admin");
   const mobileTab = document.getElementById("m-tab-admin");
+  const pcSubmit = document.getElementById("pc-tab-submit");
+  const mSubmit = document.getElementById("m-tab-submit");
+  const pcApprovals = document.getElementById("pc-tab-approvals");
+  const mApprovals = document.getElementById("m-tab-approvals");
 
   if (pcTab) pcTab.classList.toggle("hidden", !adminAllowed);
   if (mobileTab) mobileTab.classList.toggle("hidden", !adminAllowed);
 
+  // Keep Faculty Proctor interface focused on Leaderboard, Profile, and Admin
+  if (pcSubmit) pcSubmit.classList.toggle("hidden", facultyMode);
+  if (mSubmit) mSubmit.classList.toggle("hidden", facultyMode);
+  if (pcApprovals) pcApprovals.classList.toggle("hidden", facultyMode);
+  if (mApprovals) mApprovals.classList.toggle("hidden", facultyMode);
+
   if (!adminAllowed && AppState.activeTab === "admin") {
     switchTab("leaderboard");
+  } else if (facultyMode && (AppState.activeTab === "submit-match" || AppState.activeTab === "approvals")) {
+    switchTab("admin");
   }
 }
 
@@ -1162,7 +1345,15 @@ function renderHeaderAuth() {
       userPill.classList.remove("hidden");
       if (avatarEl) avatarEl.innerHTML = renderAvatarHTML(AppState.currentUser);
       if (nameEl) nameEl.textContent = AppState.currentUser.name;
-      if (ptsEl) ptsEl.textContent = `${AppState.currentUser.points} pts`;
+      if (ptsEl) {
+        if (isFacultyAdmin() || !isPlayerAccount(AppState.currentUser)) {
+          ptsEl.textContent = "Faculty • Proctor";
+          ptsEl.classList.add("header-faculty-badge");
+        } else {
+          ptsEl.textContent = `${AppState.currentUser.points} pts`;
+          ptsEl.classList.remove("header-faculty-badge");
+        }
+      }
     }
   } else {
     if (btnLogin) btnLogin.classList.remove("hidden");
@@ -1193,8 +1384,8 @@ function renderLeaderboard() {
   const activeDept = AppState.activeDept || "ALL";
   const isFiltered = Boolean(queryText) || activeDept !== "ALL";
 
-  // Soft-ban filter: exclude suspended accounts from public rankings while preserving their Firestore stats
-  const activePlayers = AppState.players.filter(p => p.isBanned !== true);
+  // Soft-ban & faculty isolation filter: exclude suspended and non-player (Faculty) accounts from public rankings
+  const activePlayers = AppState.players.filter(p => p.isBanned !== true && isPlayerAccount(p));
 
   const sortedPlayers = [...activePlayers].sort((a, b) => {
     if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
@@ -1473,7 +1664,7 @@ function renderOpponentsDropdown(filterText = "") {
 
   const currentUid = AppState.currentUser?.uid;
   const filtered = AppState.players.filter(p => {
-    if (p.uid === currentUid || p.isBanned === true) return false;
+    if (p.uid === currentUid || p.isBanned === true || !isPlayerAccount(p)) return false;
     if (!filterText) return true;
     const q = filterText.toLowerCase();
     return (p.name || "").toLowerCase().includes(q) || (p.studentId || "").toLowerCase().includes(q);
@@ -1776,8 +1967,36 @@ function renderProfile() {
   if (logoutBtn) logoutBtn.classList.remove("hidden");
 
   const u = AppState.currentUser;
+  const isFaculty = isFacultyAdmin() || !isPlayerAccount(u);
+
+  if (isFaculty) {
+    if (pAvatar) pAvatar.innerHTML = renderAvatarHTML(u);
+    if (pRank) pRank.textContent = "PROCTOR";
+    if (pName) pName.textContent = u.name;
+    if (pId) pId.textContent = "Head of CSE & Proctor";
+    if (pDept) pDept.textContent = "Faculty Admin";
+    if (pPoints) pPoints.textContent = "—";
+    if (pMatches) pMatches.textContent = "—";
+    if (pWins) pWins.textContent = "—";
+    if (pLosses) pLosses.textContent = "—";
+    if (pWinrate) pWinrate.textContent = "Admin";
+    if (pWinrateBar) pWinrateBar.style.width = "100%";
+    if (pHistoryCount) pHistoryCount.textContent = "Oversight Mode";
+    if (pHistoryContainer) {
+      pHistoryContainer.innerHTML = `
+        <div class="empty-state-card">
+          <div class="empty-icon">🛡️</div>
+          <h4>Faculty Proctor Account</h4>
+          <p>Your account is excluded from student player rankings. Use the Admin tab to moderate campus matches and players.</p>
+          <button type="button" class="btn-primary glow-btn" style="margin-top:0.85rem;" onclick="switchTab('admin')">Open Admin Panel</button>
+        </div>
+      `;
+    }
+    return;
+  }
+
   const activeSorted = AppState.players
-    .filter(p => p.isBanned !== true)
+    .filter(p => p.isBanned !== true && isPlayerAccount(p))
     .sort((a, b) => (b.points || 0) - (a.points || 0));
   const myRank = u.isBanned ? 0 : (activeSorted.findIndex(p => p.uid === u.uid) + 1);
   const played = getMatchesPlayed(u);
@@ -1859,7 +2078,34 @@ function renderProfile() {
    =================================================================== */
 
 function renderAdminPanel() {
-  if (!isAdmin()) return;
+  if (!isAnyAdmin()) return;
+
+  const roleSubtitleEl = document.getElementById("admin-role-subtitle");
+  const pendingTileEl = document.getElementById("admin-stat-pending-tile");
+  const pendingSectionEl = document.getElementById("admin-pending-section");
+  const historySectionEl = document.getElementById("admin-history-section");
+  const dangerSectionEl = document.getElementById("admin-danger-section");
+
+  const superAdmin = isSuperAdmin();
+  const facultyAdmin = isFacultyAdmin();
+  const studentAdmin = isStudentAdmin();
+  const fullAdmin = isFullAdmin();
+
+  if (roleSubtitleEl) {
+    if (superAdmin) {
+      roleSubtitleEl.textContent = "Super Admin • Full system control, match moderation, and Student Admin role management.";
+    } else if (facultyAdmin) {
+      roleSubtitleEl.textContent = "Faculty Admin (Head of CSE & Proctor) • Full match and player moderation.";
+    } else {
+      roleSubtitleEl.textContent = "Student Admin (Point Moderator) • Adjust player ratings (-20, +20, Set) for regular students.";
+    }
+  }
+
+  // Student Admins only see Player Management (Point Controls)
+  if (pendingTileEl) pendingTileEl.classList.toggle("hidden", studentAdmin);
+  if (pendingSectionEl) pendingSectionEl.classList.toggle("hidden", studentAdmin);
+  if (historySectionEl) historySectionEl.classList.toggle("hidden", studentAdmin);
+  if (dangerSectionEl) dangerSectionEl.classList.toggle("hidden", studentAdmin);
 
   const statPendingEl = document.getElementById("admin-stat-pending");
   const statPlayersEl = document.getElementById("admin-stat-players");
@@ -1883,20 +2129,29 @@ function renderAdminPanel() {
     })
     .sort((a, b) => toMillis(b.createdAt || b.approvedAt) - toMillis(a.createdAt || a.approvedAt));
 
-  const bannedCount = AppState.players.filter(p => p.isBanned === true).length;
+  const visiblePlayerPool = AppState.players.filter(p => {
+    if (studentAdmin) {
+      const pEmail = (p.email || "").toLowerCase();
+      return pEmail !== SUPER_ADMIN_EMAIL && pEmail !== FACULTY_ADMIN_EMAIL && isPlayerAccount(p);
+    }
+    return isPlayerAccount(p) || (p.email || "").toLowerCase() === FACULTY_ADMIN_EMAIL;
+  });
+
+  const bannedCount = visiblePlayerPool.filter(p => p.isBanned === true && isPlayerAccount(p)).length;
+  const registeredPlayerCount = AppState.players.filter(p => isPlayerAccount(p)).length;
 
   if (statPendingEl) statPendingEl.textContent = pendingMatches.length;
-  if (statPlayersEl) statPlayersEl.textContent = AppState.players.length;
+  if (statPlayersEl) statPlayersEl.textContent = registeredPlayerCount;
   if (pendingCountEl) pendingCountEl.textContent = `${pendingMatches.length} pending`;
   if (historyCountEl) historyCountEl.textContent = `${resolvedMatches.length} match${resolvedMatches.length === 1 ? "" : "es"}`;
   if (playersCountEl) {
     playersCountEl.textContent = bannedCount > 0
-      ? `${AppState.players.length} accounts (${bannedCount} banned)`
-      : `${AppState.players.length} accounts`;
+      ? `${visiblePlayerPool.length} accounts (${bannedCount} banned)`
+      : `${visiblePlayerPool.length} accounts`;
   }
 
-  // Render All Pending Matches Across Campus
-  if (pendingListEl) {
+  // Render All Pending Matches Across Campus (Full Admin only)
+  if (pendingListEl && fullAdmin) {
     if (pendingMatches.length === 0) {
       pendingListEl.innerHTML = `
         <div class="empty-state-card">
@@ -1957,8 +2212,8 @@ function renderAdminPanel() {
     }
   }
 
-  // Render Verified & Resolved Matches History Manager
-  if (historyListEl) {
+  // Render Verified & Resolved Matches History Manager (Full Admin only)
+  if (historyListEl && fullAdmin) {
     if (resolvedMatches.length === 0) {
       historyListEl.innerHTML = `
         <div class="empty-state-card">
@@ -2009,7 +2264,7 @@ function renderAdminPanel() {
 
   // Render Registered Players for Moderation
   if (playersListEl) {
-    const filteredPlayers = AppState.players.filter(p => {
+    const filteredPlayers = visiblePlayerPool.filter(p => {
       if (!searchVal) return true;
       return (
         (p.name || "").toLowerCase().includes(searchVal) ||
@@ -2028,8 +2283,66 @@ function renderAdminPanel() {
       `;
     } else {
       playersListEl.innerHTML = filteredPlayers.map(p => {
+        const pEmail = (p.email || "").toLowerCase();
         const isSelf = p.uid === AppState.currentUser?.uid;
+        const isTargetSuper = pEmail === SUPER_ADMIN_EMAIL;
+        const isTargetFaculty = pEmail === FACULTY_ADMIN_EMAIL || !isPlayerAccount(p);
+        const isTargetStudentAdmin = !isTargetSuper && !isTargetFaculty && p.isStudentAdmin === true;
         const banned = p.isBanned === true;
+
+        // Protection check for Faculty viewing Super Admin
+        const isProtectedFromMe = facultyAdmin && isTargetSuper;
+
+        const roleBadges = [
+          isTargetSuper ? `<span class="admin-role-pill super">Super Admin</span>` : "",
+          isTargetFaculty ? `<span class="admin-role-pill faculty">Faculty • Proctor</span>` : "",
+          isTargetStudentAdmin ? `<span class="admin-role-pill student-mod">Point Admin</span>` : "",
+          banned ? `<span class="admin-banned-pill">BANNED</span>` : ""
+        ].join("");
+
+        const subDetails = isTargetFaculty
+          ? `${escapeHtml(p.department || "Head of CSE • Proctor")} • Non-Player`
+          : `${escapeHtml(p.studentId || "---")} • ${escapeHtml(p.department || "CUB")} • ${p.wins || 0}W-${p.losses || 0}L`;
+
+        let actionsHTML = "";
+        if (!isProtectedFromMe && !isTargetFaculty) {
+          const pointControlsHTML = `
+            <div class="admin-points-controls">
+              <button type="button" class="btn-admin-delta minus" onclick="adminAdjustPoints('${p.uid}', -20)">-20</button>
+              <button type="button" class="btn-admin-delta plus" onclick="adminAdjustPoints('${p.uid}', 20)">+20</button>
+              <div class="admin-custom-pts-wrap">
+                <input type="number" min="0" class="admin-custom-pts-input" id="admin-custom-pts-${p.uid}" placeholder="${p.points}">
+                <button type="button" class="btn-admin-set" onclick="adminSetCustomPoints('${p.uid}')">Set</button>
+              </div>
+            </div>
+          `;
+
+          const superPromoteBtn = superAdmin && !isTargetSuper && isPlayerAccount(p)
+            ? `<button type="button" class="${isTargetStudentAdmin ? "btn-admin-demote" : "btn-admin-promote"}" onclick="adminToggleStudentAdmin('${p.uid}')">${isTargetStudentAdmin ? "Remove Admin" : "Make Point Admin"}</button>`
+            : "";
+
+          const fullAdminModerationHTML = fullAdmin
+            ? `
+              <div class="admin-moderation-btns">
+                ${superPromoteBtn}
+                <button type="button" class="btn-admin-reset-stats" onclick="adminResetPlayerStats('${p.uid}')">Reset Stats</button>
+                ${isSelf ? "" : `
+                  <button type="button" class="${banned ? "btn-admin-unban" : "btn-admin-ban"}" onclick="adminToggleBanPlayer('${p.uid}')">
+                    ${banned ? "Unban" : "Ban"}
+                  </button>
+                `}
+              </div>
+            `
+            : "";
+
+          actionsHTML = `
+            <div class="admin-player-actions">
+              ${pointControlsHTML}
+              ${fullAdminModerationHTML}
+            </div>
+          `;
+        }
+
         return `
           <div class="admin-player-row ${banned ? "is-banned-row" : ""}">
             <div class="admin-player-top">
@@ -2038,34 +2351,15 @@ function renderAdminPanel() {
                 <div style="min-width:0;">
                   <div class="admin-player-name-row">
                     <strong>${escapeHtml(p.name)}</strong>
-                    ${p.role === "admin" ? `<span class="admin-role-pill">Admin</span>` : ""}
-                    ${banned ? `<span class="admin-banned-pill">BANNED</span>` : ""}
+                    ${roleBadges}
                   </div>
-                  <div class="lb-sub">${escapeHtml(p.studentId)} • ${escapeHtml(p.department || "CUB")} • ${p.wins || 0}W-${p.losses || 0}L</div>
+                  <div class="lb-sub">${subDetails}</div>
                   <div class="lb-sub" style="font-size:0.68rem;">${escapeHtml(p.email || "")}</div>
                 </div>
               </div>
-              <div class="admin-player-pts">${p.points} pts</div>
+              <div class="admin-player-pts">${isTargetFaculty ? "Proctor" : `${p.points} pts`}</div>
             </div>
-
-            <div class="admin-player-actions">
-              <div class="admin-points-controls">
-                <button type="button" class="btn-admin-delta minus" onclick="adminAdjustPoints('${p.uid}', -20)">-20</button>
-                <button type="button" class="btn-admin-delta plus" onclick="adminAdjustPoints('${p.uid}', 20)">+20</button>
-                <div class="admin-custom-pts-wrap">
-                  <input type="number" min="0" class="admin-custom-pts-input" id="admin-custom-pts-${p.uid}" placeholder="${p.points}">
-                  <button type="button" class="btn-admin-set" onclick="adminSetCustomPoints('${p.uid}')">Set</button>
-                </div>
-              </div>
-              <div class="admin-moderation-btns">
-                <button type="button" class="btn-admin-reset-stats" onclick="adminResetPlayerStats('${p.uid}')">Reset Stats</button>
-                ${isSelf ? "" : `
-                  <button type="button" class="${banned ? "btn-admin-unban" : "btn-admin-ban"}" onclick="adminToggleBanPlayer('${p.uid}')">
-                    ${banned ? "Unban" : "Ban"}
-                  </button>
-                `}
-              </div>
-            </div>
+            ${actionsHTML}
           </div>
         `;
       }).join("");
@@ -2096,7 +2390,7 @@ function updateBadgeCounters() {
 }
 
 function switchTab(tabId) {
-  if (tabId === "admin" && !isAdmin()) {
+  if (tabId === "admin" && !isAnyAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     tabId = "leaderboard";
   }
@@ -2451,6 +2745,7 @@ window.adminAdjustPoints = adminAdjustPoints;
 window.adminSetCustomPoints = adminSetCustomPoints;
 window.adminToggleBanPlayer = adminToggleBanPlayer;
 window.adminResetPlayerStats = adminResetPlayerStats;
+window.adminToggleStudentAdmin = adminToggleStudentAdmin;
 window.adminRemovePlayer = adminToggleBanPlayer;
 window.adminResetSeasonPoints = adminResetSeasonPoints;
 
@@ -2472,5 +2767,6 @@ window.cub8Ball = {
   adminSetCustomPoints,
   adminToggleBanPlayer,
   adminResetPlayerStats,
+  adminToggleStudentAdmin,
   adminResetSeasonPoints
 };

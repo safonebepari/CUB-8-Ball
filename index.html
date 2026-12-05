@@ -500,13 +500,13 @@
           </div>
           <div class="view-header-info">
             <h2 class="view-title">Admin Control Center</h2>
-            <p class="view-subtitle">Protected moderator tools for CUB 8-Ball. Manage pending matches, adjust player points, and reset seasons.</p>
+            <p class="view-subtitle" id="admin-role-subtitle">Protected moderator tools for CUB 8-Ball.</p>
           </div>
         </div>
 
         <!-- Admin Quick Overview -->
-        <div class="admin-summary-grid">
-          <div class="admin-stat-tile">
+        <div class="admin-summary-grid" id="admin-summary-section">
+          <div class="admin-stat-tile" id="admin-stat-pending-tile">
             <span class="admin-stat-val text-amber" id="admin-stat-pending">0</span>
             <span class="admin-stat-lbl">Pending Matches</span>
           </div>
@@ -517,45 +517,51 @@
         </div>
 
         <!-- Section 1: Pending Matches Across Campus -->
-        <div class="section-heading-row" style="margin-top: 1.25rem;">
-          <h3 class="section-heading">All Pending Matches</h3>
-          <span class="sub-counter" id="admin-pending-count">0 pending</span>
-        </div>
+        <div id="admin-pending-section">
+          <div class="section-heading-row" style="margin-top: 1.25rem;">
+            <h3 class="section-heading">All Pending Matches</h3>
+            <span class="sub-counter" id="admin-pending-count">0 pending</span>
+          </div>
 
-        <div id="admin-pending-matches-list" class="approvals-container">
-          <!-- Injected via JS -->
+          <div id="admin-pending-matches-list" class="approvals-container">
+            <!-- Injected via JS -->
+          </div>
         </div>
 
         <!-- Section 2: Verified / Recent Matches History Manager -->
-        <div class="section-heading-row" style="margin-top: 1.65rem;">
-          <h3 class="section-heading">Verified &amp; Resolved Matches</h3>
-          <span class="sub-counter" id="admin-history-count">0 matches</span>
-        </div>
+        <div id="admin-history-section">
+          <div class="section-heading-row" style="margin-top: 1.65rem;">
+            <h3 class="section-heading">Verified &amp; Resolved Matches</h3>
+            <span class="sub-counter" id="admin-history-count">0 matches</span>
+          </div>
 
-        <div id="admin-history-matches-list" class="approvals-container">
-          <!-- Injected via JS -->
+          <div id="admin-history-matches-list" class="approvals-container">
+            <!-- Injected via JS -->
+          </div>
         </div>
 
         <!-- Section 3: Player Management & Point Adjustments -->
-        <div class="section-heading-row" style="margin-top: 1.65rem;">
-          <h3 class="section-heading">Player Management</h3>
-          <span class="sub-counter" id="admin-players-count">0 accounts</span>
+        <div id="admin-players-section">
+          <div class="section-heading-row" style="margin-top: 1.65rem;">
+            <h3 class="section-heading">Player Management</h3>
+            <span class="sub-counter" id="admin-players-count">0 accounts</span>
+          </div>
+
+          <div class="search-input-wrapper" style="margin-bottom: 0.85rem;">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="admin-player-search" class="search-input" placeholder="Filter players by name, ID, or email...">
+          </div>
+
+          <div id="admin-players-list" class="admin-players-container">
+            <!-- Injected via JS -->
+          </div>
         </div>
 
-        <div class="search-input-wrapper" style="margin-bottom: 0.85rem;">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input type="text" id="admin-player-search" class="search-input" placeholder="Filter players by name, ID, or email...">
-        </div>
-
-        <div id="admin-players-list" class="admin-players-container">
-          <!-- Injected via JS -->
-        </div>
-
-        <!-- Section 3: Season Danger Zone -->
-        <div class="admin-danger-card">
+        <!-- Section 4: Season Danger Zone -->
+        <div class="admin-danger-card" id="admin-danger-section">
           <div class="admin-danger-info">
             <h4>Season Reset Control</h4>
             <p>Reset every registered player's rating back to the 1000 starting points baseline for a fresh semester.</p>

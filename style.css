@@ -3151,6 +3151,78 @@ button.btn-disabled-suspended {
   color: #ffffff;
 }
 
+.admin-role-pill.super {
+  background-color: var(--cub-red);
+  color: #ffffff;
+  border-color: var(--cub-red);
+}
+
+.admin-role-pill.faculty {
+  background-color: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.admin-role-pill.student-mod {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.admin-protected-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #475569;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-full);
+}
+
+.header-faculty-badge {
+  color: #3730a3 !important;
+  font-weight: 800 !important;
+}
+
+.btn-admin-promote {
+  background-color: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.36rem 0.64rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-admin-demote {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.36rem 0.64rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-admin-promote:hover {
+    background-color: #e0e7ff;
+  }
+
+  .btn-admin-demote:hover {
+    background-color: #fef3c7;
+  }
+}
+
 .admin-moderation-btns {
   display: inline-flex;
   align-items: center;

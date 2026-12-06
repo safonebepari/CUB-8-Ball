@@ -2738,10 +2738,11 @@ function initSplashOverlay() {
 
   setTimeout(() => {
     splash.classList.add("is-hidden");
-    setTimeout(() => {
-      splash.style.display = "none";
-    }, 320);
   }, 650);
+
+  setTimeout(() => {
+    splash.style.display = "none";
+  }, 1000);
 }
 
 /* ===================================================================

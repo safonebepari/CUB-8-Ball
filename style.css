@@ -85,6 +85,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 html {
   font-size: 15px;
   background-color: var(--bg-main);
@@ -103,7 +109,6 @@ body {
   display: flex;
   justify-content: center;
   align-items: stretch;
-  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
@@ -3589,32 +3594,41 @@ button.btn-disabled-suspended {
 /* ===================================================================
    Branded Launch Splash Screen (#cub-splash)
    =================================================================== */
+#cub-splash,
 .cub-splash {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   z-index: 99999;
   background-color: #FAF9F6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 2rem 1.5rem calc(2rem + env(safe-area-inset-bottom, 0px)) 1.5rem;
+  justify-content: space-between;
+  padding: 3rem 1.5rem calc(2.25rem + env(safe-area-inset-bottom, 0px)) 1.5rem;
+  box-sizing: border-box;
   opacity: 1;
-  transition: opacity 0.3s ease;
-  will-change: opacity;
+  visibility: visible;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+  will-change: opacity, visibility;
 }
 
+#cub-splash.is-hidden,
 .cub-splash.is-hidden {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
 .cub-splash-center {
+  margin: auto 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transform: translateY(-12px);
 }
 
 .cub-splash-logo {
@@ -3647,15 +3661,13 @@ button.btn-disabled-suspended {
 }
 
 .cub-splash-footer {
-  position: absolute;
-  bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px));
-  left: 0;
-  right: 0;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
   font-size: 0.8rem;
+  text-align: center;
 }
 
 .cub-splash-powered {

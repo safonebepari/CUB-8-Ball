@@ -781,7 +781,28 @@
   <!-- Dismissible Mobile Web Install Banner -->
   <div id="pwa-install-banner" class="pwa-install-banner hidden" role="region" aria-label="Install CUB 8-Ball">
     <div class="pwa-banner-left">
-      <img src="icon-192.png" alt="CUB 8-Ball" class="pwa-banner-icon" width="36" height="36">
+      <svg class="pwa-banner-icon" viewBox="0 0 512 512" width="36" height="36" aria-hidden="true">
+        <defs>
+          <linearGradient id="bannerMapleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#C8102E"/>
+            <stop offset="100%" stop-color="#9E1B34"/>
+          </linearGradient>
+          <radialGradient id="bannerBallGrad" cx="34%" cy="28%" r="68%">
+            <stop offset="0%" stop-color="#222228"/>
+            <stop offset="48%" stop-color="#111115"/>
+            <stop offset="100%" stop-color="#09090B"/>
+          </radialGradient>
+        </defs>
+        <rect x="0" y="0" width="512" height="512" rx="96" fill="#FAF9F6"/>
+        <g transform="translate(88, 125) scale(1.85, 2.02)">
+          <path fill="url(#bannerMapleGrad)" fill-rule="evenodd" d="M100 4 L87 23 L74 18 L82 46 L60 32 L64 42 L14 41 L24 54 L18 64 L52 74 L45 86 L94 79 L94 122 L100 122 Z M95 66 C92 52 92 38 96 26 C98 38 98 52 95 66 Z M91 68 C81 60 75 52 72 44 C79 49 86 58 91 68 Z M88 71 C74 65 61 57 48 48 C63 52 76 60 88 71 Z M86 74 C70 72 54 67 38 60 C55 62 71 67 86 74 Z M87 77 C75 78 64 78 54 78 C65 75 76 75 87 77 Z"/>
+        </g>
+        <circle cx="304" cy="256" r="105" fill="#FAF9F6"/>
+        <circle cx="304" cy="256" r="98" fill="url(#bannerBallGrad)"/>
+        <ellipse cx="272" cy="208" rx="30" ry="14" fill="#FFFFFF" fill-opacity="0.26" transform="rotate(-28 272 208)"/>
+        <circle cx="304" cy="256" r="42" fill="#FFFFFF"/>
+        <path fill="#09090B" d="M304 229c-9.1 0-15.6 5.3-15.6 12.6 0 5.1 2.8 9 7.1 10.9-5.2 2.2-8.4 6.5-8.4 12.4 0 8.5 7 14.2 16.9 14.2s16.9-5.7 16.9-14.2c0-5.9-3.2-10.2-8.4-12.4 4.3-1.9 7.1-5.8 7.1-10.9 0-7.3-6.5-12.6-15.6-12.6zm0 6.9c4.7 0 7.8 2.7 7.8 6.3s-3.1 6.2-7.8 6.2-7.8-2.6-7.8-6.2 3.1-6.3 7.8-6.3zm0 19.4c5.4 0 9 3 9 7.4 0 4.5-3.6 7.5-9 7.5s-9-3-9-7.5c0-4.4 3.6-7.4 9-7.4z"/>
+      </svg>
       <div class="pwa-banner-text">
         <strong>Install CUB 8-Ball</strong>
         <span>Add to home screen for app mode</span>

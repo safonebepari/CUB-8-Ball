@@ -19,13 +19,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
-  <!-- Branded Launch Splash Screen Overlay -->
-  <div id="cub-splash" class="cub-splash" aria-hidden="true">
-    <div class="cub-splash-center">
+  <!-- Branded Launch Splash Screen Overlay (Inline styles guarantee full-screen coverage before CSS loads) -->
+  <div id="cub-splash" class="cub-splash" aria-hidden="true" style="position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 999999; background: #FAF9F6; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 3rem 1.5rem; box-sizing: border-box; transition: opacity 0.35s ease;">
+    <div class="cub-splash-center" style="margin: auto 0; text-align: center; display: flex; flex-direction: column; align-items: center;">
       <svg class="cub-splash-logo" viewBox="0 0 220 160" width="136" height="98" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="splashMapleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -49,19 +49,34 @@
         <path fill="#09090B" d="M144 64.5c-5.3 0-9.1 3.1-9.1 7.4 0 3 1.6 5.2 4.1 6.3-3 1.3-4.9 3.8-4.9 7.2 0 5 4.1 8.3 9.9 8.3s9.9-3.3 9.9-8.3c0-3.4-1.9-5.9-4.9-7.2 2.5-1.1 4.1-3.3 4.1-6.3 0-4.3-3.8-7.4-9.1-7.4zm0 4c2.7 0 4.5 1.5 4.5 3.7s-1.8 3.6-4.5 3.6-4.5-1.5-4.5-3.6 1.8-3.7 4.5-3.7zm0 11.3c3.2 0 5.2 1.8 5.2 4.3 0 2.6-2 4.4-5.2 4.4s-5.2-1.8-5.2-4.4c0-2.5 2-4.3 5.2-4.3z"/>
       </svg>
       <div class="cub-splash-title">
-        <span class="cub-splash-cub">CUB</span> <span class="cub-splash-8ball">8-BALL</span>
+        <span class="cub-splash-cub" style="color: #9E1B34;">CUB</span> <span class="cub-splash-8ball" style="color: #09090B;">8-BALL</span>
       </div>
-      <div class="cub-splash-sub">CAMPUS POOL LADDER</div>
+      <div class="cub-splash-sub" style="font-size: 0.72rem; font-weight: 700; letter-spacing: 2.2px; color: #64748B;">CAMPUS POOL LADDER</div>
     </div>
 
-    <div class="cub-splash-footer">
-      <span class="cub-splash-powered">Powered by</span>
-      <span class="cub-splash-brand">CUB</span>
+    <div class="cub-splash-footer" style="text-align: center; padding-bottom: 1rem;">
+      <span class="cub-splash-powered" style="color: #64748B;">Powered by</span>
+      <span class="cub-splash-brand" style="color: #9E1B34; font-weight: 800;">CUB</span>
       <svg class="cub-splash-leaf-mini" viewBox="0 0 100 125" width="14" height="17" aria-hidden="true">
         <path fill="#9E1B34" fill-rule="evenodd" d="M100 4 L87 23 L74 18 L82 46 L60 32 L64 42 L14 41 L24 54 L18 64 L52 74 L45 86 L94 79 L94 122 L100 122 Z M95 66 C92 52 92 38 96 26 C98 38 98 52 95 66 Z M91 68 C81 60 75 52 72 44 C79 49 86 58 91 68 Z M88 71 C74 65 61 57 48 48 C63 52 76 60 88 71 Z M86 74 C70 72 54 67 38 60 C55 62 71 67 86 74 Z M87 77 C75 78 64 78 54 78 C65 75 76 75 87 77 Z"/>
       </svg>
     </div>
   </div>
+  <script>
+    (function () {
+      var splash = document.getElementById("cub-splash");
+      if (!splash) return;
+      setTimeout(function () {
+        splash.style.opacity = "0";
+        splash.style.pointerEvents = "none";
+      }, 650);
+      setTimeout(function () {
+        if (splash && splash.parentNode) {
+          splash.parentNode.removeChild(splash);
+        }
+      }, 1000);
+    })();
+  </script>
 
   <!-- Custom Pull-to-Refresh Indicator (Standalone PWA & Web) -->
   <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">
@@ -815,6 +830,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- App Logic (ES Module with Firebase v13.4.0) -->
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>

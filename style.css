@@ -3585,3 +3585,91 @@ button.btn-disabled-suspended {
     bottom: 20px;
   }
 }
+
+/* ===================================================================
+   Branded Launch Splash Screen (#cub-splash)
+   =================================================================== */
+.cub-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background-color: #FAF9F6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem calc(2rem + env(safe-area-inset-bottom, 0px)) 1.5rem;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+  will-change: opacity;
+}
+
+.cub-splash.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cub-splash-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transform: translateY(-12px);
+}
+
+.cub-splash-logo {
+  display: block;
+  margin-bottom: 0.9rem;
+}
+
+.cub-splash-title {
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin-bottom: 0.35rem;
+}
+
+.cub-splash-cub {
+  color: #9E1B34;
+}
+
+.cub-splash-8ball {
+  color: #09090B;
+}
+
+.cub-splash-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  color: #64748B;
+}
+
+.cub-splash-footer {
+  position: absolute;
+  bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.cub-splash-powered {
+  color: #64748B;
+  font-weight: 500;
+}
+
+.cub-splash-brand {
+  color: #9E1B34;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.cub-splash-leaf-mini {
+  display: inline-block;
+  flex-shrink: 0;
+}

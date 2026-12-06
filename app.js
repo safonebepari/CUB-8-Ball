@@ -2725,11 +2725,24 @@ document.addEventListener("DOMContentLoaded", () => {
   renderApp();
   startRejectionTimer();
 
-  // Initialize PWA Service Worker, Smart Install UI, and Custom Pull-to-Refresh
+  // Initialize PWA Service Worker, Smart Install UI, Custom Pull-to-Refresh, and Splash Screen
+  initSplashOverlay();
   registerServiceWorker();
   initPWAInstallHandlers();
   initPullToRefresh();
 });
+
+function initSplashOverlay() {
+  const splash = document.getElementById("cub-splash");
+  if (!splash) return;
+
+  setTimeout(() => {
+    splash.classList.add("is-hidden");
+    setTimeout(() => {
+      splash.style.display = "none";
+    }, 320);
+  }, 650);
+}
 
 /* ===================================================================
    PWA Service Worker, Smart Install Prompt & Custom Pull-to-Refresh

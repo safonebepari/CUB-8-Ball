@@ -3424,3 +3424,164 @@ button.btn-disabled-suspended {
     font-size: 0.9rem;
   }
 }
+
+/* ===================================================================
+   PWA Install Banner, Profile Install CTA & Custom Pull-to-Refresh
+   =================================================================== */
+.ptr-indicator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 150;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, -64px, 0);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  will-change: transform, opacity;
+}
+
+.ptr-indicator.is-pulling {
+  transition: none;
+}
+
+.ptr-indicator.is-refreshing {
+  opacity: 1 !important;
+  transform: translate3d(0, 14px, 0) !important;
+}
+
+.ptr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: #9E1B34;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--radius-full);
+  box-shadow: 0 4px 12px rgba(158, 27, 52, 0.35);
+}
+
+.ptr-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ptr-indicator.is-ready .ptr-spinner,
+.ptr-indicator.is-refreshing .ptr-spinner {
+  animation: btnSpin 0.7s linear infinite;
+}
+
+.btn-install-profile {
+  background: linear-gradient(135deg, #c8102e 0%, #9E1B34 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 0.68rem 1rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(158, 27, 52, 0.24);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.btn-install-profile:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-install-profile:hover {
+    filter: brightness(1.06);
+  }
+}
+
+.pwa-install-banner {
+  position: fixed;
+  bottom: calc(var(--bottom-nav-height) + 12px);
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  width: calc(100% - 1.5rem);
+  max-width: 420px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #9E1B34;
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  z-index: 95;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+
+.pwa-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.pwa-banner-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.pwa-banner-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pwa-banner-text strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+.pwa-banner-text span {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pwa-banner-btn {
+  background-color: #9E1B34;
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-full);
+  padding: 0.44rem 0.95rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.pwa-banner-btn:active {
+  transform: scale(0.96);
+}
+
+@media (min-width: 768px) {
+  .pwa-install-banner {
+    bottom: 20px;
+  }
+}

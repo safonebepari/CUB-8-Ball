@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>CUB 8-Ball | University Pool Ranking</title>
   <meta name="description" content="Official 8-Ball Pool Ranking and Match Verification System for Canadian University of Bangladesh (CUB) students. Track ranks, submit matches, and climb the leaderboard.">
-  <meta name="theme-color" content="#0b0f12">
+  <meta name="theme-color" content="#9E1B34">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CUB 8-Ball">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,6 +22,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+  <!-- Custom Pull-to-Refresh Indicator (Standalone PWA & Web) -->
+  <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">
+    <div class="ptr-pill">
+      <span class="ptr-spinner"></span>
+      <span class="ptr-label" id="ptr-label">Pull to refresh</span>
+    </div>
+  </div>
 
   <!-- App Wrapper (Centered Container for PC & Mobile-First Frame) -->
   <div id="app-container" class="app-container">
@@ -467,6 +482,14 @@
 
             <!-- Profile Actions -->
             <div class="profile-actions-row">
+              <button type="button" class="btn-install-profile hidden" id="btn-profile-install">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Install CUB 8-Ball App</span>
+              </button>
               <button class="btn-danger-outline" id="btn-profile-logout">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -713,6 +736,18 @@
         </button>
       </form>
     </div>
+  </div>
+
+  <!-- Dismissible Mobile Web Install Banner -->
+  <div id="pwa-install-banner" class="pwa-install-banner hidden" role="region" aria-label="Install CUB 8-Ball">
+    <div class="pwa-banner-left">
+      <img src="icon-192.png" alt="CUB 8-Ball" class="pwa-banner-icon" width="36" height="36">
+      <div class="pwa-banner-text">
+        <strong>Install CUB 8-Ball</strong>
+        <span>Add to home screen for app mode</span>
+      </div>
+    </div>
+    <button type="button" id="btn-banner-install" class="pwa-banner-btn">Install</button>
   </div>
 
   <!-- Toast Notification Box -->

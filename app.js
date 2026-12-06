@@ -2724,7 +2724,203 @@ document.addEventListener("DOMContentLoaded", () => {
   // Initial render & 1s Rejection Grace Period Timer
   renderApp();
   startRejectionTimer();
+
+  // Initialize PWA Service Worker, Smart Install UI, and Custom Pull-to-Refresh
+  registerServiceWorker();
+  initPWAInstallHandlers();
+  initPullToRefresh();
 });
+
+/* ===================================================================
+   PWA Service Worker, Smart Install Prompt & Custom Pull-to-Refresh
+   =================================================================== */
+
+let deferredInstallPrompt = null;
+let installBannerDismissed = false;
+
+function isAppStandalone() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true
+  );
+}
+
+function isMobileBrowserViewport() {
+  return (
+    window.innerWidth <= 768 ||
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")
+  );
+}
+
+function updateInstallUI() {
+  const banner = document.getElementById("pwa-install-banner");
+  const profileBtn = document.getElementById("btn-profile-install");
+  const standalone = isAppStandalone();
+  const canPrompt = Boolean(deferredInstallPrompt) && !standalone;
+
+  if (profileBtn) {
+    profileBtn.classList.toggle("hidden", !canPrompt);
+  }
+
+  if (banner) {
+    const showBanner = canPrompt && isMobileBrowserViewport() && !installBannerDismissed;
+    banner.classList.toggle("hidden", !showBanner);
+  }
+}
+
+async function promptInstallPWA() {
+  if (!deferredInstallPrompt) return;
+  try {
+    deferredInstallPrompt.prompt();
+    const choiceResult = await deferredInstallPrompt.userChoice;
+    if (choiceResult?.outcome === "accepted") {
+      deferredInstallPrompt = null;
+    }
+  } catch (err) {
+    console.warn("PWA install prompt error:", err);
+  } finally {
+    updateInstallUI();
+  }
+}
+
+function initPWAInstallHandlers() {
+  updateInstallUI();
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    installBannerDismissed = false;
+    updateInstallUI();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    installBannerDismissed = true;
+    updateInstallUI();
+    showToast("CUB 8-Ball installed! Launch anytime from your home screen.", "success");
+  });
+
+  const standaloneMedia = window.matchMedia("(display-mode: standalone)");
+  if (standaloneMedia?.addEventListener) {
+    standaloneMedia.addEventListener("change", updateInstallUI);
+  }
+
+  document.getElementById("btn-banner-install")?.addEventListener("click", promptInstallPWA);
+  document.getElementById("btn-profile-install")?.addEventListener("click", promptInstallPWA);
+
+  // Dismiss bottom install banner when user taps/clicks anywhere outside it
+  document.addEventListener("click", (e) => {
+    const banner = document.getElementById("pwa-install-banner");
+    if (!banner || banner.classList.contains("hidden")) return;
+    if (!e.target.closest("#pwa-install-banner")) {
+      installBannerDismissed = true;
+      banner.classList.add("hidden");
+    }
+  });
+}
+
+function registerServiceWorker() {
+  if ("serviceWorker" in navigator) {
+    const doRegister = () => {
+      navigator.serviceWorker
+        .register("./sw.js")
+        .catch((err) => console.warn("Service Worker registration failed:", err));
+    };
+    if (document.readyState === "complete") {
+      doRegister();
+    } else {
+      window.addEventListener("load", doRegister);
+    }
+  }
+}
+
+function initPullToRefresh() {
+  const indicator = document.getElementById("ptr-indicator");
+  const label = document.getElementById("ptr-label");
+  if (!indicator) return;
+
+  const PTR_THRESHOLD = 75;
+  let startY = 0;
+  let currentPull = 0;
+  let isTracking = false;
+  let isRefreshing = false;
+
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      if (isRefreshing) return;
+      if (window.scrollY !== 0 || e.touches.length !== 1) return;
+      if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
+
+      startY = e.touches[0].clientY;
+      currentPull = 0;
+      isTracking = true;
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!isTracking || isRefreshing) return;
+      if (window.scrollY > 0) {
+        isTracking = false;
+        indicator.classList.remove("is-pulling", "is-ready");
+        indicator.style.opacity = "0";
+        indicator.style.transform = "translate3d(0, -64px, 0)";
+        return;
+      }
+
+      const deltaY = e.touches[0].clientY - startY;
+      if (deltaY <= 0) {
+        currentPull = 0;
+        indicator.classList.remove("is-pulling", "is-ready");
+        indicator.style.opacity = "0";
+        indicator.style.transform = "translate3d(0, -64px, 0)";
+        return;
+      }
+
+      currentPull = deltaY;
+      const translateY = Math.min(deltaY * 0.45 - 32, 22);
+      const opacity = Math.min(deltaY / PTR_THRESHOLD, 1);
+
+      indicator.classList.add("is-pulling");
+      indicator.style.opacity = String(opacity);
+      indicator.style.transform = `translate3d(0, ${translateY}px, 0)`;
+
+      const ready = deltaY >= PTR_THRESHOLD;
+      indicator.classList.toggle("is-ready", ready);
+      if (label) {
+        label.textContent = ready ? "Release to refresh" : "Pull to refresh";
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchend",
+    () => {
+      if (!isTracking || isRefreshing) return;
+      isTracking = false;
+      indicator.classList.remove("is-pulling");
+
+      if (currentPull >= PTR_THRESHOLD && window.scrollY === 0) {
+        isRefreshing = true;
+        indicator.classList.add("is-refreshing");
+        if (label) label.textContent = "Refreshing...";
+        setTimeout(() => {
+          window.location.reload();
+        }, 220);
+      } else {
+        indicator.classList.remove("is-ready");
+        indicator.style.opacity = "0";
+        indicator.style.transform = "translate3d(0, -64px, 0)";
+      }
+      currentPull = 0;
+    },
+    { passive: true }
+  );
+}
 
 // Attach handlers to window for inline HTML onclick attributes inside ES Module
 window.openLoginModal = openLoginModal;

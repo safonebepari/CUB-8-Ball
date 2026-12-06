@@ -2863,8 +2863,14 @@ function initPullToRefresh() {
     "touchstart",
     (e) => {
       if (isRefreshing) return;
-      if (window.scrollY !== 0 || e.touches.length !== 1) return;
-      if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
+      if (window.scrollY > 0 || e.touches.length !== 1) {
+        isTracking = false;
+        return;
+      }
+      if (document.querySelector(".modal-backdrop:not(.hidden)")) {
+        isTracking = false;
+        return;
+      }
 
       startY = e.touches[0].clientY;
       currentPull = 0;
@@ -2877,16 +2883,20 @@ function initPullToRefresh() {
     "touchmove",
     (e) => {
       if (!isTracking || isRefreshing) return;
-      if (window.scrollY > 0) {
+      const deltaY = e.touches[0].clientY - startY;
+
+      // Immediately cancel if user is scrolled down or swiping upward (let native scroll run freely)
+      if (window.scrollY > 0 || deltaY < 0) {
         isTracking = false;
+        currentPull = 0;
         indicator.classList.remove("is-pulling", "is-ready");
         indicator.style.opacity = "0";
         indicator.style.transform = "translate3d(0, -64px, 0)";
         return;
       }
 
-      const deltaY = e.touches[0].clientY - startY;
-      if (deltaY <= 0) {
+      // Require > 15px downward drag before showing the pull-to-refresh indicator
+      if (deltaY <= 15) {
         currentPull = 0;
         indicator.classList.remove("is-pulling", "is-ready");
         indicator.style.opacity = "0";
@@ -2895,8 +2905,8 @@ function initPullToRefresh() {
       }
 
       currentPull = deltaY;
-      const translateY = Math.min(deltaY * 0.45 - 32, 22);
-      const opacity = Math.min(deltaY / PTR_THRESHOLD, 1);
+      const translateY = Math.min((deltaY - 15) * 0.45 - 24, 22);
+      const opacity = Math.min((deltaY - 15) / (PTR_THRESHOLD - 15), 1);
 
       indicator.classList.add("is-pulling");
       indicator.style.opacity = String(opacity);
@@ -2918,7 +2928,7 @@ function initPullToRefresh() {
       isTracking = false;
       indicator.classList.remove("is-pulling");
 
-      if (currentPull >= PTR_THRESHOLD && window.scrollY === 0) {
+      if (currentPull >= PTR_THRESHOLD && window.scrollY <= 0) {
         isRefreshing = true;
         indicator.classList.add("is-refreshing");
         if (label) label.textContent = "Refreshing...";

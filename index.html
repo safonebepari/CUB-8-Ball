@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -77,14 +77,6 @@
       }, 1000);
     })();
   </script>
-
-  <!-- Custom Pull-to-Refresh Indicator (Standalone PWA & Web) -->
-  <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">
-    <div class="ptr-pill">
-      <span class="ptr-spinner"></span>
-      <span class="ptr-label" id="ptr-label">Pull to refresh</span>
-    </div>
-  </div>
 
   <!-- App Wrapper (Centered Container for PC & Mobile-First Frame) -->
   <div id="app-container" class="app-container">
@@ -214,6 +206,13 @@
             <span class="user-pts-small" id="header-user-pts">1000 pts</span>
           </div>
         </div>
+
+        <button type="button" id="btn-header-refresh" class="btn-header-refresh" title="Refresh Leaderboard" aria-label="Refresh App">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -830,6 +829,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- App Logic (ES Module with Firebase v13.4.0) -->
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

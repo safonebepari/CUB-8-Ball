@@ -45,7 +45,6 @@ const firebaseConfig = {
   appId: "1:979043121699:web:c0137eac6077dc8a5d0f96"
 };
 
-
 // Initialize Firebase Services
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -2725,11 +2724,11 @@ document.addEventListener("DOMContentLoaded", () => {
   renderApp();
   startRejectionTimer();
 
-  // Initialize PWA Service Worker, Smart Install UI, Custom Pull-to-Refresh, and Splash Screen
+  // Initialize PWA Service Worker, Smart Install UI, Header Refresh, and Splash Screen
   initSplashOverlay();
   registerServiceWorker();
   initPWAInstallHandlers();
-  initPullToRefresh();
+  initHeaderRefresh();
 });
 
 function initSplashOverlay() {
@@ -2848,102 +2847,18 @@ function registerServiceWorker() {
   }
 }
 
-function initPullToRefresh() {
-  const indicator = document.getElementById("ptr-indicator");
-  const label = document.getElementById("ptr-label");
-  if (!indicator) return;
+function initHeaderRefresh() {
+  const btn = document.getElementById("btn-header-refresh");
+  if (!btn) return;
 
-  const PTR_THRESHOLD = 75;
-  let startY = 0;
-  let currentPull = 0;
-  let isTracking = false;
-  let isRefreshing = false;
-
-  document.addEventListener(
-    "touchstart",
-    (e) => {
-      if (isRefreshing) return;
-      if (window.scrollY > 0 || e.touches.length !== 1) {
-        isTracking = false;
-        return;
-      }
-      if (document.querySelector(".modal-backdrop:not(.hidden)")) {
-        isTracking = false;
-        return;
-      }
-
-      startY = e.touches[0].clientY;
-      currentPull = 0;
-      isTracking = true;
-    },
-    { passive: true }
-  );
-
-  document.addEventListener(
-    "touchmove",
-    (e) => {
-      if (!isTracking || isRefreshing) return;
-      const deltaY = e.touches[0].clientY - startY;
-
-      // Immediately cancel if user is scrolled down or swiping upward (let native scroll run freely)
-      if (window.scrollY > 0 || deltaY < 0) {
-        isTracking = false;
-        currentPull = 0;
-        indicator.classList.remove("is-pulling", "is-ready");
-        indicator.style.opacity = "0";
-        indicator.style.transform = "translate3d(0, -64px, 0)";
-        return;
-      }
-
-      // Require > 15px downward drag before showing the pull-to-refresh indicator
-      if (deltaY <= 15) {
-        currentPull = 0;
-        indicator.classList.remove("is-pulling", "is-ready");
-        indicator.style.opacity = "0";
-        indicator.style.transform = "translate3d(0, -64px, 0)";
-        return;
-      }
-
-      currentPull = deltaY;
-      const translateY = Math.min((deltaY - 15) * 0.45 - 24, 22);
-      const opacity = Math.min((deltaY - 15) / (PTR_THRESHOLD - 15), 1);
-
-      indicator.classList.add("is-pulling");
-      indicator.style.opacity = String(opacity);
-      indicator.style.transform = `translate3d(0, ${translateY}px, 0)`;
-
-      const ready = deltaY >= PTR_THRESHOLD;
-      indicator.classList.toggle("is-ready", ready);
-      if (label) {
-        label.textContent = ready ? "Release to refresh" : "Pull to refresh";
-      }
-    },
-    { passive: true }
-  );
-
-  document.addEventListener(
-    "touchend",
-    () => {
-      if (!isTracking || isRefreshing) return;
-      isTracking = false;
-      indicator.classList.remove("is-pulling");
-
-      if (currentPull >= PTR_THRESHOLD && window.scrollY <= 0) {
-        isRefreshing = true;
-        indicator.classList.add("is-refreshing");
-        if (label) label.textContent = "Refreshing...";
-        setTimeout(() => {
-          window.location.reload();
-        }, 220);
-      } else {
-        indicator.classList.remove("is-ready");
-        indicator.style.opacity = "0";
-        indicator.style.transform = "translate3d(0, -64px, 0)";
-      }
-      currentPull = 0;
-    },
-    { passive: true }
-  );
+  btn.addEventListener("click", () => {
+    if (btn.classList.contains("is-spinning")) return;
+    btn.classList.add("is-spinning");
+    btn.disabled = true;
+    setTimeout(() => {
+      window.location.reload();
+    }, 280);
+  });
 }
 
 // Attach handlers to window for inline HTML onclick attributes inside ES Module

@@ -90,6 +90,8 @@ body {
   max-width: 100%;
   overflow-x: clip;
   overflow-y: auto;
+  height: auto;
+  position: static;
 }
 
 html {
@@ -97,14 +99,12 @@ html {
   background-color: var(--bg-main);
   color: var(--text-main);
   font-family: var(--font-main);
-  min-height: 100%;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
   touch-action: pan-y;
 }
 
 body {
-  min-height: 100%;
+  min-height: 100vh;
   background-color: var(--bg-main);
   color: var(--text-main);
   display: flex;
@@ -112,7 +112,6 @@ body {
   align-items: stretch;
   -webkit-font-smoothing: antialiased;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
   touch-action: pan-y;
 }
 
@@ -3432,57 +3431,47 @@ button.btn-disabled-suspended {
 }
 
 /* ===================================================================
-   PWA Install Banner, Profile Install CTA & Custom Pull-to-Refresh
+   Header Refresh Icon Button & PWA Install UI
    =================================================================== */
-.ptr-indicator {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 150;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  opacity: 0;
-  transform: translate3d(0, -64px, 0);
-  transition: transform 0.2s ease, opacity 0.2s ease;
-  will-change: transform, opacity;
-}
-
-.ptr-indicator.is-pulling {
-  transition: none;
-}
-
-.ptr-indicator.is-refreshing {
-  opacity: 1 !important;
-  transform: translate3d(0, 14px, 0) !important;
-}
-
-.ptr-pill {
+.btn-header-refresh {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #FAF9F6;
+  border: 1px solid #e2e8f0;
+  color: #9E1B34;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  background-color: #9E1B34;
-  color: #ffffff;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 0.45rem 0.95rem;
-  border-radius: var(--radius-full);
-  box-shadow: 0 4px 12px rgba(158, 27, 52, 0.35);
-}
-
-.ptr-spinner {
-  width: 15px;
-  height: 15px;
-  border: 2.5px solid rgba(255, 255, 255, 0.35);
-  border-top-color: #ffffff;
-  border-radius: 50%;
+  justify-content: center;
   flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  touch-action: manipulation;
 }
 
-.ptr-indicator.is-ready .ptr-spinner,
-.ptr-indicator.is-refreshing .ptr-spinner {
-  animation: btnSpin 0.7s linear infinite;
+.btn-header-refresh:active {
+  transform: scale(0.93);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-header-refresh:hover {
+    background-color: #fff1f2;
+    border-color: #fecdd3;
+  }
+}
+
+.btn-header-refresh.is-spinning svg {
+  animation: headerRefreshSpin 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes headerRefreshSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .btn-install-profile {

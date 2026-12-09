@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 
@@ -564,6 +564,9 @@
           </div>
         </div>
 
+        <!-- 3D Tactile Compact Rating Sparkline Card (Own Profile) -->
+        <div id="prof-rating-sparkline-slot" class="rating-sparkline-slot hidden"></div>
+
         <!-- Admin Panel Trigger Card (Visible only to authorized admin roles) -->
         <div class="profile-admin-card hidden" id="profile-admin-card">
           <div class="profile-admin-left">
@@ -914,6 +917,121 @@
     </div>
   </div>
 
+  <!-- ================= MODAL 3: PUBLIC PLAYER PROFILE ================= -->
+  <div class="modal-backdrop hidden" id="modal-public-profile" role="dialog" aria-modal="true" aria-labelledby="pub-prof-name">
+    <div class="modal-card modal-sheet-card public-profile-modal">
+      <button type="button" class="modal-close-btn" id="btn-close-public-profile" aria-label="Close Public Profile">✕</button>
+
+      <div class="pub-prof-header">
+        <div class="pub-prof-avatar-wrap">
+          <div class="pub-prof-avatar" id="pub-prof-avatar">🎱</div>
+          <span class="pub-prof-rank-badge" id="pub-prof-rank">#1</span>
+        </div>
+        <div class="pub-prof-meta">
+          <h3 class="pub-prof-name" id="pub-prof-name">Player Name</h3>
+          <div class="pub-prof-badges">
+            <span class="locked-id-badge" id="pub-prof-id">ID: ---</span>
+            <span class="dept-badge" id="pub-prof-dept">CSE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Tactile Compact Rating Sparkline Card -->
+      <div id="pub-prof-rating-sparkline-slot" class="rating-sparkline-slot"></div>
+
+      <!-- Recent Verified Match History -->
+      <div class="pub-prof-history-head">
+        <h4>Recent Verified Matches</h4>
+        <span class="sub-counter" id="pub-prof-history-count">0 matches</span>
+      </div>
+      <div class="pub-prof-history-list" id="pub-prof-history-list">
+        <!-- Injected dynamically via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: EXPANDED RATING & MATCH ANALYTICS ================= -->
+  <div class="modal-backdrop hidden" id="modal-rating-analytics" role="dialog" aria-modal="true" aria-labelledby="ra-modal-title">
+    <div class="modal-card modal-sheet-card rating-analytics-modal">
+      <div class="ra-header">
+        <div class="ra-header-left">
+          <div class="rating-3d-ball-badge"><span>8</span></div>
+          <div>
+            <h3 class="ra-title" id="ra-modal-title">8-Ball Rating</h3>
+            <span class="ra-player-sub" id="ra-player-sub">Player Name</span>
+          </div>
+        </div>
+        <div class="ra-header-right">
+          <div class="ra-score-cluster">
+            <span class="ra-current-pts" id="ra-current-pts">1000</span>
+            <span class="ra-net-delta" id="ra-net-delta">0</span>
+          </div>
+          <button type="button" class="ra-close-btn" id="btn-close-rating-analytics" aria-label="Close Rating Analytics">✕</button>
+        </div>
+      </div>
+
+      <!-- Full Area-Gradient Progression Chart -->
+      <div class="ra-chart-card">
+        <div class="ra-chart-stage" id="ra-chart-stage">
+          <div class="dept-chart-tooltip hidden" id="ra-chart-tooltip" role="status" aria-live="polite"></div>
+          <div id="ra-chart-svg-wrap" class="ra-chart-svg-wrap">
+            <!-- Injected dynamically via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Summary Metrics Row -->
+      <div class="ra-summary-row">
+        <div class="ra-summary-col">
+          <span class="ra-summary-val" id="ra-highest-rating">1000</span>
+          <span class="ra-summary-lbl">HIGHEST RATING</span>
+        </div>
+        <div class="ra-summary-col">
+          <span class="ra-summary-val" id="ra-campus-rank">#- / 0</span>
+          <span class="ra-summary-lbl">CAMPUS RANK</span>
+        </div>
+        <div class="ra-summary-col">
+          <span class="ra-summary-val" id="ra-dept-rank">#-</span>
+          <span class="ra-summary-lbl">DEPT RANK</span>
+        </div>
+      </div>
+
+      <!-- 3 Match Breakdown Stat Boxes -->
+      <div class="ra-breakdown-grid">
+        <div class="ra-stat-card">
+          <span class="ra-stat-num" id="ra-stat-matches">0</span>
+          <span class="ra-stat-lbl">MATCHES</span>
+        </div>
+        <div class="ra-stat-card is-wins">
+          <div class="ra-stat-top-row">
+            <span class="ra-stat-num" id="ra-stat-wins">0</span>
+            <span class="ra-badge-plus">+</span>
+          </div>
+          <span class="ra-stat-lbl">WINS <span id="ra-stat-win-pct" class="ra-pct-green">0%</span></span>
+        </div>
+        <div class="ra-stat-card is-losses">
+          <div class="ra-stat-top-row">
+            <span class="ra-stat-num" id="ra-stat-losses">0</span>
+            <span class="ra-badge-minus">-</span>
+          </div>
+          <span class="ra-stat-lbl">LOSSES <span id="ra-stat-loss-pct" class="ra-pct-red">0%</span></span>
+        </div>
+      </div>
+
+      <!-- Filter Tabs Segmented Pill Bar -->
+      <div class="ra-filter-pills" id="ra-filter-pills" role="tablist" aria-label="Filter match breakdown">
+        <button type="button" class="ra-filter-pill active" data-ra-filter="all">All Matches</button>
+        <button type="button" class="ra-filter-pill" data-ra-filter="wins">Wins</button>
+        <button type="button" class="ra-filter-pill" data-ra-filter="losses">Losses</button>
+      </div>
+
+      <!-- Filtered Match List -->
+      <div class="ra-match-list" id="ra-match-list">
+        <!-- Injected dynamically via JS -->
+      </div>
+    </div>
+  </div>
+
   <!-- Dismissible Mobile Web Install Banner -->
   <div id="pwa-install-banner" class="pwa-install-banner hidden" role="region" aria-label="Install CUB 8-Ball">
     <div class="pwa-banner-left">
@@ -951,6 +1069,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- App Logic (ES Module with Firebase v13.4.0) -->
-  <script type="module" src="app.js?v=17"></script>
+  <script type="module" src="app.js?v=18"></script>
 </body>
 </html>

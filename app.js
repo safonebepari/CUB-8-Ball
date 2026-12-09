@@ -2031,7 +2031,7 @@ function renderStats() {
 
             <div class="dept-mini-mvp">
               <span class="dept-mini-mvp-label">Dept MVP</span>
-              <span class="dept-mini-mvp-player">
+              <span class="dept-mini-mvp-player" ${d.mvp ? `data-uid="${d.mvp.uid}" onclick="openPublicPlayerProfile('${d.mvp.uid}')"` : ""}>
                 <span class="dept-mini-mvp-name" title="${mvpName}">${mvpName}</span>
                 <span class="dept-mini-mvp-pts">${mvpPts}</span>
               </span>
@@ -2082,7 +2082,7 @@ function renderLeaderboard() {
       const p3 = sortedPlayers[2] || null;
 
       podiumContainer.innerHTML = `
-        <div class="podium-card rank-2">
+        <div class="podium-card rank-2 clickable-player" data-uid="${p2.uid}" onclick="openPublicPlayerProfile('${p2.uid}')">
           <div class="podium-avatar-wrap">
             <div class="podium-avatar">${renderAvatarHTML(p2)}</div>
             <span class="podium-badge">#2</span>
@@ -2092,7 +2092,7 @@ function renderLeaderboard() {
           <div class="podium-points">${p2.points} pts</div>
         </div>
 
-        <div class="podium-card rank-1">
+        <div class="podium-card rank-1 clickable-player" data-uid="${p1.uid}" onclick="openPublicPlayerProfile('${p1.uid}')">
           <span class="podium-crown">👑</span>
           <div class="podium-avatar-wrap">
             <div class="podium-avatar">${renderAvatarHTML(p1)}</div>
@@ -2104,7 +2104,7 @@ function renderLeaderboard() {
         </div>
 
         ${p3 ? `
-          <div class="podium-card rank-3">
+          <div class="podium-card rank-3 clickable-player" data-uid="${p3.uid}" onclick="openPublicPlayerProfile('${p3.uid}')">
             <div class="podium-avatar-wrap">
               <div class="podium-avatar">${renderAvatarHTML(p3)}</div>
               <span class="podium-badge">#3</span>
@@ -2207,7 +2207,7 @@ function renderLeaderboard() {
     const winRate = played > 0 ? Math.round((wins / played) * 100) : 0;
 
     return `
-      <div class="lb-player-row ${isMe ? "is-current-user" : ""}" data-uid="${player.uid}">
+      <div class="lb-player-row clickable-player ${isMe ? "is-current-user" : ""}" data-uid="${player.uid}" onclick="openPublicPlayerProfile('${player.uid}')">
         <div class="lb-left-cluster">
           <div class="${rankClass}">${rankBadgeText}</div>
           <div class="lb-avatar">${renderAvatarHTML(player)}</div>
@@ -2263,16 +2263,16 @@ function renderRecentMatches() {
 
     const timeAgo = formatTimeAgo(toDateObj(match.approvedAt || match.createdAt));
     const adminTrashBtn = isAdmin()
-      ? `<button type="button" class="btn-feed-delete" title="Admin: Delete Match" aria-label="Delete Match" onclick="adminQuickDeleteFeedMatch('${match.id}')">🗑️</button>`
+      ? `<button type="button" class="btn-feed-delete" title="Admin: Delete Match" aria-label="Delete Match" onclick="event.stopPropagation(); adminQuickDeleteFeedMatch('${match.id}')">🗑️</button>`
       : "";
 
     return `
       <div class="match-feed-card">
         <div class="feed-vs-block">
-          <div class="feed-winner-avatar">${renderAvatarHTML(avatarTarget)}</div>
+          <div class="feed-winner-avatar clickable-player" onclick="openPublicPlayerProfile('${winnerId}')">${renderAvatarHTML(avatarTarget)}</div>
           <div class="feed-text">
             <div class="feed-headline">
-              <strong>${escapeHtml(winnerName)}</strong> defeated ${escapeHtml(loserName)}
+              <strong class="feed-player-link" onclick="openPublicPlayerProfile('${winnerId}')">${escapeHtml(winnerName)}</strong> defeated <span class="feed-player-link" onclick="openPublicPlayerProfile('${loserId}')">${escapeHtml(loserName)}</span>
             </div>
             <div class="feed-meta">
               ${escapeHtml(match.notes || "Verified match")} • ${timeAgo}
@@ -2610,9 +2610,14 @@ function renderProfile() {
   const pHistoryCount = document.getElementById("prof-history-count");
   const logoutBtn = document.getElementById("btn-profile-logout");
   const profileAdminCard = document.getElementById("profile-admin-card");
+  const profSparklineSlot = document.getElementById("prof-rating-sparkline-slot");
   if (profileAdminCard) profileAdminCard.classList.toggle("hidden", !isAnyAdmin());
 
   if (!AppState.currentUser) {
+    if (profSparklineSlot) {
+      profSparklineSlot.classList.add("hidden");
+      profSparklineSlot.innerHTML = "";
+    }
     if (pAvatar) pAvatar.textContent = "🎱";
     if (pRank) pRank.textContent = "#-";
     if (pName) pName.textContent = "Guest Student";
@@ -2645,6 +2650,10 @@ function renderProfile() {
   const isFaculty = isFacultyAdmin() || !isPlayerAccount(u);
 
   if (isFaculty) {
+    if (profSparklineSlot) {
+      profSparklineSlot.classList.add("hidden");
+      profSparklineSlot.innerHTML = "";
+    }
     if (pAvatar) pAvatar.innerHTML = renderAvatarHTML(u);
     if (pRank) pRank.textContent = "PROCTOR";
     if (pName) pName.textContent = u.name;
@@ -2692,6 +2701,11 @@ function renderProfile() {
   const winRate = played > 0 ? Math.round((wins / played) * 100) : 0;
   if (pWinrate) pWinrate.textContent = `${winRate}%`;
   if (pWinrateBar) pWinrateBar.style.width = `${winRate}%`;
+
+  if (profSparklineSlot) {
+    profSparklineSlot.classList.remove("hidden");
+    profSparklineSlot.innerHTML = buildCompactRatingCardHTML(u, "sparkOwnGrad");
+  }
 
   const myMatches = AppState.matches
     .filter(m => getSubmitterId(m) === u.uid || getOpponentId(m) === u.uid)
@@ -3136,6 +3150,467 @@ function closeModal(modalId) {
   if (modal) modal.classList.add("hidden");
 }
 
+/* ===================================================================
+   Public Player Profile & 3D Compact-to-Expanded Rating Analytics
+   =================================================================== */
+
+let activeAnalyticsUid = null;
+let activeAnalyticsFilter = "all";
+
+function formatShortDate(dateObj) {
+  try {
+    return dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
+
+function computePlayerRatingHistory(player) {
+  const activePlayers = AppState.players
+    .filter(p => p.isBanned !== true && isPlayerAccount(p))
+    .sort((a, b) => {
+      if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
+      const aPlayed = getMatchesPlayed(a);
+      const bPlayed = getMatchesPlayed(b);
+      const aRate = aPlayed > 0 ? (a.wins || 0) / aPlayed : 0;
+      const bRate = bPlayed > 0 ? (b.wins || 0) / bPlayed : 0;
+      return bRate - aRate;
+    });
+
+  const campusRankIdx = activePlayers.findIndex(p => p.uid === player.uid);
+  const campusRank = campusRankIdx >= 0 ? campusRankIdx + 1 : 0;
+  const totalCampusPlayers = activePlayers.length;
+
+  const deptCode = normalizeDepartmentCode(player.department);
+  const deptPeers = activePlayers.filter(p => normalizeDepartmentCode(p.department) === deptCode);
+  const deptRankIdx = deptPeers.findIndex(p => p.uid === player.uid);
+  const deptRank = deptRankIdx >= 0 ? deptRankIdx + 1 : 0;
+
+  const playerMatches = AppState.matches
+    .filter(m => isApprovedMatchStatus(m.status) && (getWinnerId(m) === player.uid || getLoserId(m) === player.uid))
+    .sort((a, b) => toMillis(a.approvedAt || a.createdAt) - toMillis(b.approvedAt || b.createdAt));
+
+  const currentRating = typeof player.points === "number" ? player.points : 1000;
+  const matchEvents = playerMatches.map(m => {
+    const isWin = getWinnerId(m) === player.uid;
+    const oppUid = isWin ? getLoserId(m) : getWinnerId(m);
+    const oppPlayer = getPlayerById(oppUid);
+    const opponentName = oppPlayer?.name || (isWin ? m.loserName : m.winnerName) || "Opponent";
+    const ptsDelta = typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20;
+    const delta = isWin ? ptsDelta : 0;
+    const dateObj = toDateObj(m.approvedAt || m.createdAt);
+    return {
+      matchId: m.id,
+      isWin,
+      delta,
+      opponentUid: oppUid,
+      opponentName,
+      dateObj,
+      dateStr: formatShortDate(dateObj),
+      notes: m.notes || "Ranked match"
+    };
+  });
+
+  const series = [{
+    rating: 1000,
+    delta: 0,
+    opponentName: "Starting Rating",
+    dateStr: "Start",
+    isWin: null
+  }];
+
+  const loggedNet = matchEvents.reduce((acc, ev) => acc + ev.delta, 0);
+  const targetNet = currentRating - 1000;
+  const unloggedOffset = targetNet - loggedNet;
+
+  if (matchEvents.length === 0) {
+    series.push({
+      rating: currentRating,
+      delta: targetNet,
+      opponentName: "Current Rating",
+      dateStr: "Now",
+      isWin: targetNet > 0 ? true : (targetNet < 0 ? false : null)
+    });
+  } else {
+    let running = 1000;
+    matchEvents.forEach((ev, idx) => {
+      // Smoothly incorporate any pre-existing rating offset across match milestones
+      const stepShare = Math.round(((idx + 1) / matchEvents.length) * unloggedOffset) -
+        Math.round((idx / matchEvents.length) * unloggedOffset);
+      running += ev.delta + stepShare;
+      series.push({
+        rating: idx === matchEvents.length - 1 ? currentRating : running,
+        delta: ev.delta,
+        opponentName: ev.opponentName,
+        dateStr: ev.dateStr,
+        isWin: ev.isWin
+      });
+    });
+  }
+
+  const highestRating = Math.max(currentRating, ...series.map(s => s.rating));
+  const wins = typeof player.wins === "number" ? player.wins : matchEvents.filter(e => e.isWin).length;
+  const losses = typeof player.losses === "number" ? player.losses : matchEvents.filter(e => !e.isWin).length;
+  const totalPlayed = Math.max(getMatchesPlayed(player), wins + losses);
+
+  return {
+    player,
+    currentRating,
+    netDelta: currentRating - 1000,
+    highestRating,
+    campusRank,
+    totalCampusPlayers,
+    deptRank,
+    deptCode,
+    wins,
+    losses,
+    totalPlayed,
+    series,
+    verifiedMatches: [...matchEvents].reverse()
+  };
+}
+
+function buildCompactRatingCardHTML(player, gradientId = "sparkCrimsonGrad") {
+  const stats = computePlayerRatingHistory(player);
+  const delta = stats.netDelta;
+  const deltaClass = delta > 0 ? "is-up" : (delta < 0 ? "is-down" : "is-flat");
+  const deltaText = delta > 0 ? `↑ ${delta}` : (delta < 0 ? `↓ ${Math.abs(delta)}` : "0");
+
+  const W = 320;
+  const H = 62;
+  const padY = 8;
+  const ratings = stats.series.map(s => s.rating);
+  let minR = Math.min(...ratings);
+  let maxR = Math.max(...ratings);
+  if (minR === maxR) {
+    minR -= 20;
+    maxR += 20;
+  }
+
+  const maxIdx = Math.max(1, stats.series.length - 1);
+  const coords = stats.series.map((pt, idx) => {
+    const x = (idx / maxIdx) * W;
+    const y = padY + (H - padY * 2) - ((pt.rating - minR) / (maxR - minR)) * (H - padY * 2);
+    return { x, y };
+  });
+
+  const lineD = buildSmoothSvgPath(coords);
+  const areaD = `${lineD} L ${W} ${H} L 0 ${H} Z`;
+
+  return `
+    <button type="button" class="rating-3d-card" onclick="openRatingAnalytics('${player.uid}')" aria-label="View ${escapeHtml(player.name)} 8-Ball Rating Analytics">
+      <div class="rating-3d-top">
+        <div class="rating-3d-left">
+          <div class="rating-3d-ball-badge"><span>8</span></div>
+          <div>
+            <span class="rating-3d-label">8-Ball Rating</span>
+            <div class="rating-3d-score-row">
+              <span class="rating-3d-value">${stats.currentRating}</span>
+              <span class="rating-3d-delta ${deltaClass}">${deltaText}</span>
+            </div>
+          </div>
+        </div>
+        <span class="rating-3d-expand-btn" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="7" y1="17" x2="17" y2="7"/>
+            <polyline points="8 7 17 7 17 16"/>
+          </svg>
+        </span>
+      </div>
+      <div class="rating-3d-sparkline-wrap">
+        <svg class="rating-3d-sparkline-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#9E1B34" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="#9E1B34" stop-opacity="0.01"/>
+            </linearGradient>
+          </defs>
+          <path d="${areaD}" fill="url(#${gradientId})" />
+          <path d="${lineD}" fill="none" stroke="#9E1B34" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+    </button>
+  `;
+}
+
+function openPublicPlayerProfile(uid) {
+  if (!uid) return;
+  const player = getPlayerById(uid);
+  if (!player || !isPlayerAccount(player)) return;
+
+  const stats = computePlayerRatingHistory(player);
+  const avatarEl = document.getElementById("pub-prof-avatar");
+  const rankEl = document.getElementById("pub-prof-rank");
+  const nameEl = document.getElementById("pub-prof-name");
+  const idEl = document.getElementById("pub-prof-id");
+  const deptEl = document.getElementById("pub-prof-dept");
+  const sparkSlot = document.getElementById("pub-prof-rating-sparkline-slot");
+  const histCountEl = document.getElementById("pub-prof-history-count");
+  const histListEl = document.getElementById("pub-prof-history-list");
+
+  if (avatarEl) avatarEl.innerHTML = renderAvatarHTML(player);
+  if (rankEl) rankEl.textContent = stats.campusRank > 0 ? `#${stats.campusRank}` : "#-";
+  if (nameEl) nameEl.textContent = player.name || "CUB Player";
+  if (idEl) idEl.textContent = `ID: ${player.studentId || "---"}`;
+  if (deptEl) deptEl.textContent = stats.deptCode;
+  if (sparkSlot) sparkSlot.innerHTML = buildCompactRatingCardHTML(player, "sparkPubGrad");
+
+  const recentMatches = stats.verifiedMatches.slice(0, 8);
+  if (histCountEl) {
+    histCountEl.textContent = `${stats.verifiedMatches.length} match${stats.verifiedMatches.length === 1 ? "" : "es"}`;
+  }
+
+  if (histListEl) {
+    if (recentMatches.length === 0) {
+      histListEl.innerHTML = `
+        <div class="empty-state-card" style="padding: 1.2rem;">
+          <p style="margin:0;">No verified matches recorded yet.</p>
+        </div>
+      `;
+    } else {
+      histListEl.innerHTML = recentMatches.map(m => `
+        <div class="ra-match-row">
+          <div class="ra-match-left">
+            <span class="ra-result-pill ${m.isWin ? "win" : "loss"}">${m.isWin ? "WIN" : "LOSS"}</span>
+            <div style="min-width:0;">
+              <div class="ra-match-opp">vs ${escapeHtml(m.opponentName)}</div>
+              <div class="ra-match-date">${escapeHtml(m.dateStr)} • ${escapeHtml(m.notes)}</div>
+            </div>
+          </div>
+          <span class="ra-match-delta ${m.isWin ? "win" : "loss"}">${m.isWin ? `+${m.delta} pts` : "0 pts"}</span>
+        </div>
+      `).join("");
+    }
+  }
+
+  const modal = document.getElementById("modal-public-profile");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function hideRatingAnalyticsTooltip() {
+  const tooltip = document.getElementById("ra-chart-tooltip");
+  if (tooltip) tooltip.classList.add("hidden");
+  document.querySelectorAll(".ra-node-circle.is-selected").forEach(el => el.classList.remove("is-selected"));
+}
+
+function showRatingAnalyticsTooltip(nodeEl) {
+  const tooltip = document.getElementById("ra-chart-tooltip");
+  const stage = document.getElementById("ra-chart-stage");
+  if (!tooltip || !stage || !nodeEl) return;
+
+  document.querySelectorAll(".ra-node-circle.is-selected").forEach(el => el.classList.remove("is-selected"));
+  nodeEl.classList.add("is-selected");
+
+  const opp = nodeEl.dataset.opp;
+  const dateStr = nodeEl.dataset.date;
+  const rating = nodeEl.dataset.rating;
+  const deltaText = nodeEl.dataset.delta;
+
+  tooltip.innerHTML = `
+    <div class="dept-tooltip-head">${escapeHtml(opp)}</div>
+    <div class="dept-tooltip-meta">${escapeHtml(dateStr)} • ${escapeHtml(deltaText)}</div>
+    <div class="dept-tooltip-pts">${escapeHtml(rating)} pts</div>
+  `;
+
+  const stageRect = stage.getBoundingClientRect();
+  const nodeRect = nodeEl.getBoundingClientRect();
+  const relX = nodeRect.left - stageRect.left + nodeRect.width / 2;
+  const relY = nodeRect.top - stageRect.top;
+
+  tooltip.style.left = `${Math.max(70, Math.min(stageRect.width - 70, relX))}px`;
+  tooltip.style.top = `${Math.max(54, relY)}px`;
+  tooltip.classList.remove("hidden");
+}
+
+function openRatingAnalytics(uid) {
+  if (!uid) return;
+  const player = getPlayerById(uid);
+  if (!player || !isPlayerAccount(player)) return;
+
+  activeAnalyticsUid = uid;
+  activeAnalyticsFilter = "all";
+
+  document.querySelectorAll("#ra-filter-pills .ra-filter-pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.raFilter === "all");
+  });
+
+  renderRatingAnalyticsModal();
+  const modal = document.getElementById("modal-rating-analytics");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function renderRatingAnalyticsModal() {
+  if (!activeAnalyticsUid) return;
+  const player = getPlayerById(activeAnalyticsUid);
+  if (!player) return;
+
+  const stats = computePlayerRatingHistory(player);
+  const delta = stats.netDelta;
+  const deltaText = delta > 0 ? `↑ ${delta}` : (delta < 0 ? `↓ ${Math.abs(delta)}` : "0");
+  const deltaClass = delta > 0 ? "is-up" : (delta < 0 ? "is-down" : "is-flat");
+
+  const subEl = document.getElementById("ra-player-sub");
+  const ptsEl = document.getElementById("ra-current-pts");
+  const deltaEl = document.getElementById("ra-net-delta");
+  const highestEl = document.getElementById("ra-highest-rating");
+  const campusRankEl = document.getElementById("ra-campus-rank");
+  const deptRankEl = document.getElementById("ra-dept-rank");
+
+  const statMatchesEl = document.getElementById("ra-stat-matches");
+  const statWinsEl = document.getElementById("ra-stat-wins");
+  const statLossesEl = document.getElementById("ra-stat-losses");
+  const statWinPctEl = document.getElementById("ra-stat-win-pct");
+  const statLossPctEl = document.getElementById("ra-stat-loss-pct");
+
+  if (subEl) subEl.textContent = `${player.name} • ${stats.deptCode}`;
+  if (ptsEl) ptsEl.textContent = stats.currentRating;
+  if (deltaEl) {
+    deltaEl.textContent = deltaText;
+    deltaEl.className = `ra-net-delta rating-3d-delta ${deltaClass}`;
+  }
+
+  if (highestEl) highestEl.textContent = stats.highestRating;
+  if (campusRankEl) {
+    campusRankEl.textContent = stats.campusRank > 0
+      ? `#${stats.campusRank} / ${stats.totalCampusPlayers}`
+      : `#- / ${stats.totalCampusPlayers}`;
+  }
+  if (deptRankEl) {
+    deptRankEl.textContent = stats.deptRank > 0 ? `#${stats.deptRank} in ${stats.deptCode}` : stats.deptCode;
+  }
+
+  const winPct = stats.totalPlayed > 0 ? Math.round((stats.wins / stats.totalPlayed) * 100) : 0;
+  const lossPct = stats.totalPlayed > 0 ? Math.round((stats.losses / stats.totalPlayed) * 100) : 0;
+  if (statMatchesEl) statMatchesEl.textContent = stats.totalPlayed;
+  if (statWinsEl) statWinsEl.textContent = stats.wins;
+  if (statLossesEl) statLossesEl.textContent = stats.losses;
+  if (statWinPctEl) statWinPctEl.textContent = `${winPct}%`;
+  if (statLossPctEl) statLossPctEl.textContent = `${lossPct}%`;
+
+  // Render full area-gradient chart
+  hideRatingAnalyticsTooltip();
+  const svgWrap = document.getElementById("ra-chart-svg-wrap");
+  if (svgWrap) {
+    const W = 540;
+    const H = 215;
+    const padL = 46;
+    const padR = 16;
+    const padT = 16;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const ratings = stats.series.map(s => s.rating);
+    let minVal = Math.min(1000, ...ratings);
+    let maxVal = Math.max(1000, ...ratings);
+    if (minVal === maxVal) {
+      minVal = Math.max(0, minVal - 40);
+      maxVal += 40;
+    } else {
+      const span = maxVal - minVal;
+      minVal = Math.max(0, Math.floor((minVal - span * 0.14) / 10) * 10);
+      maxVal = Math.ceil((maxVal + span * 0.14) / 10) * 10;
+    }
+
+    const maxIdx = Math.max(1, stats.series.length - 1);
+    const coords = stats.series.map((pt, idx) => {
+      const x = padL + (idx / maxIdx) * plotW;
+      const y = padT + plotH - ((pt.rating - minVal) / (maxVal - minVal)) * plotH;
+      return { x, y, pt };
+    });
+
+    const yGrid = [];
+    for (let i = 0; i <= 4; i++) {
+      const ratio = i / 4;
+      const y = padT + plotH - ratio * plotH;
+      const val = Math.round(minVal + ratio * (maxVal - minVal));
+      yGrid.push(`
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(158, 27, 52, 0.1)" stroke-dasharray="3 4"/>
+        <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#475569" font-size="10.5" font-weight="600">${val}</text>
+      `);
+    }
+
+    const xTickIndices = stats.series.length <= 5
+      ? stats.series.map((_, i) => i)
+      : Array.from(new Set([0, Math.round(maxIdx * 0.33), Math.round(maxIdx * 0.66), maxIdx]));
+
+    const xLabels = xTickIndices.map(idx => {
+      const c = coords[idx];
+      return `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748B" font-size="10.5" font-weight="600">${escapeHtml(c.pt.dateStr)}</text>`;
+    });
+
+    const lineD = buildSmoothSvgPath(coords);
+    const baseLineY = (padT + plotH).toFixed(1);
+    const areaD = `${lineD} L ${coords[coords.length - 1].x.toFixed(1)} ${baseLineY} L ${coords[0].x.toFixed(1)} ${baseLineY} Z`;
+
+    const nodesSvg = coords.map(c => {
+      const dTxt = c.pt.isWin === true
+        ? `+${c.pt.delta} pts (Win)`
+        : (c.pt.isWin === false ? "0 pts (Loss)" : "Baseline");
+      return `
+        <circle class="ra-node-circle"
+                cx="${c.x.toFixed(1)}"
+                cy="${c.y.toFixed(1)}"
+                r="4.5"
+                fill="#9E1B34"
+                stroke="#FFFFFF"
+                stroke-width="2"
+                data-opp="${escapeHtml(c.pt.opponentName)}"
+                data-date="${escapeHtml(c.pt.dateStr)}"
+                data-rating="${c.pt.rating}"
+                data-delta="${escapeHtml(dTxt)}" />
+      `;
+    }).join("");
+
+    svgWrap.innerHTML = `
+      <svg class="ra-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="8-Ball rating progression chart">
+        <defs>
+          <linearGradient id="raAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#9E1B34" stop-opacity="0.25"/>
+            <stop offset="100%" stop-color="#9E1B34" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>
+        ${yGrid.join("")}
+        ${xLabels.join("")}
+        <path d="${areaD}" fill="url(#raAreaGrad)" />
+        <path d="${lineD}" fill="none" stroke="#9E1B34" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        ${nodesSvg}
+      </svg>
+    `;
+  }
+
+  // Render filtered match list
+  const listEl = document.getElementById("ra-match-list");
+  if (listEl) {
+    const filtered = stats.verifiedMatches.filter(m => {
+      if (activeAnalyticsFilter === "wins") return m.isWin;
+      if (activeAnalyticsFilter === "losses") return !m.isWin;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `
+        <div class="empty-state-card" style="padding: 1.15rem;">
+          <p style="margin:0;">No ${activeAnalyticsFilter === "all" ? "verified" : activeAnalyticsFilter} matches found.</p>
+        </div>
+      `;
+    } else {
+      listEl.innerHTML = filtered.map(m => `
+        <div class="ra-match-row">
+          <div class="ra-match-left">
+            <span class="ra-result-pill ${m.isWin ? "win" : "loss"}">${m.isWin ? "WIN" : "LOSS"}</span>
+            <div style="min-width:0;">
+              <div class="ra-match-opp">vs ${escapeHtml(m.opponentName)}</div>
+              <div class="ra-match-date">${escapeHtml(m.dateStr)} • ${escapeHtml(m.notes)}</div>
+            </div>
+          </div>
+          <span class="ra-match-delta ${m.isWin ? "win" : "loss"}">${m.isWin ? `+${m.delta} pts` : "0 pts"}</span>
+        </div>
+      `).join("");
+    }
+  }
+}
+
 async function cancelOnboardingAndSignOut() {
   closeModal("modal-onboarding");
   pendingOnboardingData = null;
@@ -3457,6 +3932,37 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-admin-delete-demo")?.addEventListener("click", adminDeleteDemoData);
   document.getElementById("btn-admin-reset-season")?.addEventListener("click", adminResetSeasonPoints);
 
+  // Public Player Profile & Expanded Rating Analytics Modals
+  document.getElementById("btn-close-public-profile")?.addEventListener("click", () => closeModal("modal-public-profile"));
+  document.getElementById("modal-public-profile")?.addEventListener("click", (e) => {
+    if (e.target.id === "modal-public-profile") closeModal("modal-public-profile");
+  });
+
+  document.getElementById("btn-close-rating-analytics")?.addEventListener("click", () => closeModal("modal-rating-analytics"));
+  document.getElementById("modal-rating-analytics")?.addEventListener("click", (e) => {
+    if (e.target.id === "modal-rating-analytics") closeModal("modal-rating-analytics");
+  });
+
+  document.getElementById("ra-filter-pills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-ra-filter]");
+    if (!btn) return;
+    activeAnalyticsFilter = btn.dataset.raFilter;
+    document.querySelectorAll("#ra-filter-pills .ra-filter-pill").forEach(p => {
+      p.classList.toggle("active", p === btn);
+    });
+    renderRatingAnalyticsModal();
+  });
+
+  document.getElementById("ra-chart-stage")?.addEventListener("click", (e) => {
+    const node = e.target.closest(".ra-node-circle");
+    if (node) {
+      e.stopPropagation();
+      showRatingAnalyticsTooltip(node);
+    } else {
+      hideRatingAnalyticsTooltip();
+    }
+  });
+
   // Initial render & 1s Rejection Grace Period Timer
   renderApp();
   startRejectionTimer();
@@ -3609,6 +4115,8 @@ window.rejectMatch = rejectMatch;
 window.undoRejectMatch = undoRejectMatch;
 window.logoutUser = logoutUser;
 window.switchTab = switchTab;
+window.openPublicPlayerProfile = openPublicPlayerProfile;
+window.openRatingAnalytics = openRatingAnalytics;
 window.adminForceApprove = adminForceApprove;
 window.adminDeleteMatch = adminDeleteMatch;
 window.adminDeleteMatchAndRevert = adminDeleteMatchAndRevert;

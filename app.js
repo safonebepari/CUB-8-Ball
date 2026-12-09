@@ -1262,58 +1262,68 @@ async function adminResetSeasonPoints() {
   }
 }
 
+const DEMO_RULES_SNIPPET = `match /users/{userId} {
+  allow read: if true;
+  allow write: if request.auth != null && (request.auth.uid == userId || request.auth.token.email in ['safonebepari@gmail.com', 'hasanuzzaman@cub.edu.bd']);
+}`;
+
 function buildDemoSeedDataset() {
   const nowMs = Date.now();
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   const demoPlayers = [
-    // CSE (5 players)
-    { uid: "demo_cse_1", name: "Tanvir Ahmed", studentId: "263-040-11", department: "CSE", points: 1240, wins: 12, losses: 3 },
-    { uid: "demo_cse_2", name: "Rafiqul Islam", studentId: "263-040-18", department: "CSE", points: 1160, wins: 8, losses: 4 },
-    { uid: "demo_cse_3", name: "Nusrat Jahan", studentId: "263-040-25", department: "CSE", points: 1080, wins: 5, losses: 3 },
-    { uid: "demo_cse_4", name: "Mehedi Hasan", studentId: "263-040-32", department: "CSE", points: 1020, wins: 3, losses: 4 },
-    { uid: "demo_cse_5", name: "Sajid Karim", studentId: "263-040-47", department: "CSE", points: 960, wins: 1, losses: 4 },
+    // CSE (5 accounts)
+    { uid: "demo_cse_1", name: "Tanvir Ahmed", studentId: "263-040-11", department: "CSE", points: 1180, wins: 10, losses: 3 },
+    { uid: "demo_cse_2", name: "Nusrat Jahan", studentId: "263-040-12", department: "CSE", points: 1120, wins: 7, losses: 3 },
+    { uid: "demo_cse_3", name: "Mehedi Hasan", studentId: "263-040-15", department: "CSE", points: 1050, wins: 4, losses: 3 },
+    { uid: "demo_cse_4", name: "Sajid Karim", studentId: "263-040-19", department: "CSE", points: 980, wins: 2, losses: 4 },
+    { uid: "demo_cse_5", name: "Rafiqul Islam", studentId: "263-040-22", department: "CSE", points: 940, wins: 1, losses: 5 },
 
-    // BBA (5 players)
-    { uid: "demo_bba_1", name: "Farhan Sadik", studentId: "261-012-09", department: "BBA", points: 1210, wins: 11, losses: 3 },
-    { uid: "demo_bba_2", name: "Tasnim Akter", studentId: "261-012-14", department: "BBA", points: 1130, wins: 7, losses: 3 },
-    { uid: "demo_bba_3", name: "Arafat Hossain", studentId: "261-012-22", department: "BBA", points: 1060, wins: 4, losses: 3 },
-    { uid: "demo_bba_4", name: "Maliha Chowdhury", studentId: "261-012-35", department: "BBA", points: 1000, wins: 2, losses: 3 },
-    { uid: "demo_bba_5", name: "Nayeem Rahman", studentId: "261-012-41", department: "BBA", points: 940, wins: 1, losses: 5 },
+    // BBA (5 accounts)
+    { uid: "demo_bba_1", name: "Farhan Sadik", studentId: "263-010-04", department: "BBA", points: 1160, wins: 9, losses: 3 },
+    { uid: "demo_bba_2", name: "Tasnim Akter", studentId: "263-010-08", department: "BBA", points: 1090, wins: 6, losses: 3 },
+    { uid: "demo_bba_3", name: "Arafat Hossain", studentId: "263-010-14", department: "BBA", points: 1020, wins: 3, losses: 3 },
+    { uid: "demo_bba_4", name: "Maliha Chowdhury", studentId: "263-010-18", department: "BBA", points: 970, wins: 2, losses: 4 },
+    { uid: "demo_bba_5", name: "Nayeem Rahman", studentId: "263-010-21", department: "BBA", points: 930, wins: 1, losses: 5 },
 
-    // EEE (4 players)
-    { uid: "demo_eee_1", name: "Zahidul Islam", studentId: "262-025-06", department: "EEE", points: 1160, wins: 9, losses: 3 },
-    { uid: "demo_eee_2", name: "Sadia Afrin", studentId: "262-025-19", department: "EEE", points: 1090, wins: 6, losses: 4 },
-    { uid: "demo_eee_3", name: "Rashedul Karim", studentId: "262-025-28", department: "EEE", points: 1010, wins: 3, losses: 4 },
-    { uid: "demo_eee_4", name: "Imran Mahmud", studentId: "262-025-33", department: "EEE", points: 950, wins: 1, losses: 4 },
+    // EEE (4 accounts)
+    { uid: "demo_eee_1", name: "Zahidul Islam", studentId: "263-020-03", department: "EEE", points: 1140, wins: 8, losses: 3 },
+    { uid: "demo_eee_2", name: "Sadia Afrin", studentId: "263-020-07", department: "EEE", points: 1060, wins: 5, losses: 4 },
+    { uid: "demo_eee_3", name: "Rashedul Karim", studentId: "263-020-11", department: "EEE", points: 990, wins: 2, losses: 4 },
+    { uid: "demo_eee_4", name: "Imran Mahmud", studentId: "263-020-16", department: "EEE", points: 950, wins: 1, losses: 4 },
 
-    // ENG (4 players)
-    { uid: "demo_eng_1", name: "Samira Kabir", studentId: "261-050-04", department: "ENG", points: 1120, wins: 7, losses: 2 },
-    { uid: "demo_eng_2", name: "Tariqul Aziz", studentId: "261-050-15", department: "ENG", points: 1050, wins: 4, losses: 3 },
-    { uid: "demo_eng_3", name: "Fariha Islam", studentId: "261-050-21", department: "ENG", points: 990, wins: 2, losses: 4 },
-    { uid: "demo_eng_4", name: "Adnan Sami", studentId: "261-050-29", department: "ENG", points: 930, wins: 1, losses: 5 },
+    // ENG (4 accounts)
+    { uid: "demo_eng_1", name: "Samira Kabir", studentId: "263-030-02", department: "ENG", points: 1110, wins: 7, losses: 2 },
+    { uid: "demo_eng_2", name: "Tariqul Aziz", studentId: "263-030-06", department: "ENG", points: 1030, wins: 4, losses: 3 },
+    { uid: "demo_eng_3", name: "Fariha Islam", studentId: "263-030-10", department: "ENG", points: 975, wins: 2, losses: 4 },
+    { uid: "demo_eng_4", name: "Adnan Sami", studentId: "263-030-13", department: "ENG", points: 920, wins: 1, losses: 5 },
 
-    // LLB (4 players)
-    { uid: "demo_llb_1", name: "Mahmudul Hasan", studentId: "262-070-08", department: "LLB", points: 1140, wins: 8, losses: 3 },
-    { uid: "demo_llb_2", name: "Jannatul Ferdous", studentId: "262-070-13", department: "LLB", points: 1070, wins: 5, losses: 3 },
-    { uid: "demo_llb_3", name: "Shakil Ahmed", studentId: "262-070-24", department: "LLB", points: 1000, wins: 3, losses: 4 },
-    { uid: "demo_llb_4", name: "Rifat Jahan", studentId: "262-070-36", department: "LLB", points: 940, wins: 1, losses: 4 }
-  ].map((p, idx) => ({
-    ...p,
-    email: `${p.uid}@demo.cub.edu.bd`,
-    photoURL: "",
-    role: "student",
-    isPlayer: true,
-    isBanned: false,
-    isStudentAdmin: false,
-    isDemo: true,
-    matchesPlayed: p.wins + p.losses,
-    createdAt: Timestamp.fromMillis(nowMs - (15 * DAY_MS) + idx * 60000)
-  }));
+    // LLB (4 accounts)
+    { uid: "demo_llb_1", name: "Mahmudul Hasan", studentId: "263-050-05", department: "LLB", points: 1130, wins: 8, losses: 3 },
+    { uid: "demo_llb_2", name: "Jannatul Ferdous", studentId: "263-050-09", department: "LLB", points: 1040, wins: 4, losses: 3 },
+    { uid: "demo_llb_3", name: "Shakil Ahmed", studentId: "263-050-12", department: "LLB", points: 985, wins: 2, losses: 4 },
+    { uid: "demo_llb_4", name: "Rifat Jahan", studentId: "263-050-17", department: "LLB", points: 945, wins: 1, losses: 4 }
+  ].map((p, idx) => {
+    const initials = p.name.trim().split(/\s+/).map(n => n[0]).join("").substring(0, 2).toUpperCase() || "8B";
+    return {
+      ...p,
+      email: `${p.uid}@demo.cub.edu.bd`,
+      photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(p.name)}`,
+      role: "player",
+      avatar: initials,
+      profileLocked: true,
+      isPlayer: true,
+      isBanned: false,
+      isStudentAdmin: false,
+      isDemo: true,
+      matchesPlayed: p.wins + p.losses,
+      createdAt: Timestamp.fromMillis(nowMs - (15 * DAY_MS) + idx * 60000)
+    };
+  });
 
   const byUid = Object.fromEntries(demoPlayers.map(p => [p.uid, p]));
 
-  // 28 chronological verified matches spanning the past 14 days
+  // 20 chronological verified matches spanning the past 14 days
   const matchPairs = [
     ["demo_cse_1", "demo_bba_2", "demo_cse_1"],
     ["demo_bba_1", "demo_eee_2", "demo_bba_1"],
@@ -1334,15 +1344,7 @@ function buildDemoSeedDataset() {
     ["demo_cse_1", "demo_bba_1", "demo_cse_1"],
     ["demo_bba_1", "demo_llb_2", "demo_bba_1"],
     ["demo_eng_1", "demo_eee_3", "demo_eng_1"],
-    ["demo_cse_2", "demo_eee_2", "demo_cse_2"],
-    ["demo_llb_2", "demo_cse_4", "demo_llb_2"],
-    ["demo_eee_1", "demo_bba_3", "demo_eee_1"],
-    ["demo_bba_2", "demo_llb_3", "demo_bba_2"],
-    ["demo_cse_1", "demo_llb_1", "demo_cse_1"],
-    ["demo_eng_1", "demo_cse_5", "demo_eng_1"],
-    ["demo_bba_1", "demo_eee_1", "demo_bba_1"],
-    ["demo_cse_2", "demo_eng_2", "demo_cse_2"],
-    ["demo_cse_1", "demo_bba_2", "demo_cse_1"]
+    ["demo_cse_2", "demo_eee_2", "demo_cse_2"]
   ];
 
   const adminUid = AppState.currentUser?.uid || "demo_admin";
@@ -1415,15 +1417,46 @@ async function adminSeedDemoData() {
   } catch (err) {
     console.error("Demo seed failed:", err);
     const errMsg = err?.message || String(err);
-    showToast(`Failed to seed demo data: ${errMsg}`, "error");
-    alert(`Failed to seed demo data:\n\n${errMsg}`);
+    showToast(`Failed to create demo accounts: ${errMsg}`, "error");
+    alert(`Failed to create demo accounts:\n\n${errMsg}\n\nIf blocked by Firestore security rules, update your Firebase Console firestore.rules with:\n\n${DEMO_RULES_SNIPPET}`);
     return false;
   } finally {
     if (seedBtn) {
       seedBtn.disabled = false;
-      seedBtn.textContent = prevText || "+ Seed Demo Players & Matches";
+      seedBtn.textContent = prevText || "+ Create Demo Accounts";
     }
     if (delBtn) delBtn.disabled = false;
+  }
+}
+
+async function adminDeleteDemoPlayer(uid) {
+  if (!isFullAdmin()) {
+    showToast("Access denied: Full Admin privileges required.", "error");
+    return false;
+  }
+
+  const target = getPlayerById(uid);
+  const isDemo = target?.isDemo === true || String(uid || "").startsWith("demo_");
+  if (!isDemo) {
+    showToast("Only demo accounts can be deleted individually here.", "error");
+    return false;
+  }
+
+  if (!confirm(`Delete demo account "${target?.name || uid}"?`)) {
+    return false;
+  }
+
+  try {
+    await deleteDoc(doc(db, "users", uid));
+    renderApp();
+    showToast(`Deleted demo account ${target?.name || uid}.`, "success");
+    return true;
+  } catch (err) {
+    console.error("Demo user delete failed:", err);
+    const errMsg = err?.message || String(err);
+    showToast(`Failed to delete demo account: ${errMsg}`, "error");
+    alert(`Failed to delete demo account:\n\n${errMsg}\n\nFirestore rules snippet:\n\n${DEMO_RULES_SNIPPET}`);
+    return false;
   }
 }
 
@@ -1484,13 +1517,13 @@ async function adminDeleteDemoData() {
   } catch (err) {
     console.error("Demo delete failed:", err);
     const errMsg = err?.message || String(err);
-    showToast(`Failed to delete demo data: ${errMsg}`, "error");
-    alert(`Failed to delete demo data:\n\n${errMsg}`);
+    showToast(`Failed to delete demo accounts: ${errMsg}`, "error");
+    alert(`Failed to delete demo accounts:\n\n${errMsg}\n\nIf blocked by Firestore security rules, update your Firebase Console firestore.rules with:\n\n${DEMO_RULES_SNIPPET}`);
     return false;
   } finally {
     if (delBtn) {
       delBtn.disabled = false;
-      delBtn.textContent = prevText || "Delete All Demo Data";
+      delBtn.textContent = prevText || "Delete All Demo Accounts";
     }
     if (seedBtn) seedBtn.disabled = false;
   }
@@ -2970,6 +3003,11 @@ function renderAdminPanel() {
                     ${banned ? "Unban" : "Ban"}
                   </button>
                 `}
+                ${(p.isDemo === true || (p.uid || "").startsWith("demo_")) ? `
+                  <button type="button" class="btn-admin-delete-demo-user" onclick="adminDeleteDemoPlayer('${p.uid}')">
+                    Delete Demo
+                  </button>
+                ` : ""}
               </div>
             `
             : "";
@@ -3575,6 +3613,7 @@ window.adminToggleBanPlayer = adminToggleBanPlayer;
 window.adminResetPlayerStats = adminResetPlayerStats;
 window.adminToggleStudentAdmin = adminToggleStudentAdmin;
 window.adminRemovePlayer = adminToggleBanPlayer;
+window.adminDeleteDemoPlayer = adminDeleteDemoPlayer;
 window.adminResetSeasonPoints = adminResetSeasonPoints;
 
 window.cub8Ball = {

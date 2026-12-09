@@ -3114,6 +3114,25 @@ input:-webkit-autofill:focus {
   letter-spacing: 0.4px;
 }
 
+.btn-admin-delete-demo-user {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  padding: 0.34rem 0.62rem;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-admin-delete-demo-user:hover {
+  background-color: #b91c1c;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
 /* ===================================================================
    Mobile Bottom Navigation Bar (White Frosted Glass)
    =================================================================== */

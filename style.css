@@ -2722,13 +2722,20 @@ input:-webkit-autofill:focus {
 }
 
 .dept-prog-hint {
+  font-family: inherit;
   font-size: 0.68rem;
   font-weight: 700;
   color: #9E1B34;
   background: rgba(158, 27, 52, 0.08);
-  border: 1px solid rgba(158, 27, 52, 0.18);
+  border: 1px solid rgba(158, 27, 52, 0.22);
   border-radius: var(--radius-full);
-  padding: 0.24rem 0.65rem;
+  padding: 0.26rem 0.7rem;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.15s ease;
+}
+
+.dept-prog-hint:hover {
+  background: rgba(158, 27, 52, 0.14);
 }
 
 .dept-legend-pills {
@@ -2809,20 +2816,44 @@ input:-webkit-autofill:focus {
 
 .dept-line-path {
   fill: none;
-  stroke-width: 3.5;
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.dept-node-circle {
-  cursor: pointer;
-  transition: r 0.16s ease, stroke-width 0.16s ease;
+.dept-crosshair-line {
+  stroke: rgba(158, 27, 52, 0.42);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
 }
 
-.dept-node-circle:hover,
-.dept-node-circle.is-selected {
-  r: 7.5;
-  stroke-width: 2.6;
+.dept-scrub-overlay {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.dept-tooltip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  margin-top: 0.16rem;
+}
+
+.dept-tooltip-row-left {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #0F172A;
+}
+
+.dept-tooltip-row-val {
+  color: #9E1B34;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .dept-chart-tooltip {
@@ -2886,7 +2917,13 @@ input:-webkit-autofill:focus {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-  transition: transform 0.15s ease, box-shadow 0.18s ease;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.dept-mini-card.is-focused {
+  border-color: var(--dept-color, #9E1B34);
+  box-shadow: 0 0 0 1.5px var(--dept-color, #9E1B34), 0 6px 16px rgba(15, 23, 42, 0.08);
 }
 
 .dept-mini-card:hover {

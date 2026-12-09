@@ -1791,48 +1791,80 @@ function computeDepartmentProgression() {
   return { departments, totalRankedMatches: approvedMatches.length };
 }
 
+let lastDeptChartMeta = null;
+
 function hideDeptChartTooltip() {
   const tooltip = document.getElementById("dept-chart-tooltip");
+  const crosshair = document.getElementById("dept-crosshair-line");
+  const dotsGroup = document.getElementById("dept-crosshair-dots");
   if (tooltip) tooltip.classList.add("hidden");
-  document.querySelectorAll(".dept-node-circle.is-selected").forEach(el => {
-    el.classList.remove("is-selected");
-  });
+  if (crosshair) crosshair.style.display = "none";
+  if (dotsGroup) {
+    dotsGroup.style.display = "none";
+    dotsGroup.innerHTML = "";
+  }
 }
 
-function showDeptChartTooltip(nodeEl) {
-  const tooltip = document.getElementById("dept-chart-tooltip");
+function handleDeptChartScrub(clientX) {
+  if (!lastDeptChartMeta) return;
   const stage = document.getElementById("dept-chart-stage");
-  if (!tooltip || !stage || !nodeEl) return;
+  const svg = stage?.querySelector(".dept-progression-svg");
+  const tooltip = document.getElementById("dept-chart-tooltip");
+  const crosshair = document.getElementById("dept-crosshair-line");
+  const dotsGroup = document.getElementById("dept-crosshair-dots");
+  if (!stage || !svg || !tooltip || !crosshair || !dotsGroup) return;
 
-  const dept = nodeEl.dataset.dept;
-  const color = nodeEl.dataset.color;
-  const matchLabel = nodeEl.dataset.label;
-  const pts = nodeEl.dataset.points;
+  const { W, padL, plotW, padT, plotH, minVal, maxVal, maxXIdx, visibleDepts } = lastDeptChartMeta;
+  const svgRect = svg.getBoundingClientRect();
+  if (!svgRect.width) return;
 
-  document.querySelectorAll(".dept-node-circle.is-selected").forEach(el => {
-    el.classList.remove("is-selected");
-  });
-  nodeEl.classList.add("is-selected");
+  const svgX = ((clientX - svgRect.left) / svgRect.width) * W;
+  const clampedSvgX = Math.max(padL, Math.min(padL + plotW, svgX));
+  const ratioX = (clampedSvgX - padL) / plotW;
+  const idx = Math.round(ratioX * maxXIdx);
+  const snapX = padL + (idx / maxXIdx) * plotW;
 
+  crosshair.setAttribute("x1", snapX.toFixed(1));
+  crosshair.setAttribute("x2", snapX.toFixed(1));
+  crosshair.style.display = "block";
+
+  const rows = visibleDepts
+    .map(d => {
+      const pt = d.series[idx] || d.series[d.series.length - 1];
+      const y = padT + plotH - ((pt.points - minVal) / (maxVal - minVal)) * plotH;
+      return { dept: d.dept, color: d.color, points: pt.points, label: pt.label, y };
+    })
+    .sort((a, b) => b.points - a.points);
+
+  dotsGroup.innerHTML = rows.map(r => `
+    <circle cx="${snapX.toFixed(1)}" cy="${r.y.toFixed(1)}" r="4.8" fill="${r.color}" stroke="#FFFFFF" stroke-width="2" />
+  `).join("");
+  dotsGroup.style.display = "block";
+
+  const matchLabel = rows[0]?.label || `Match #${idx}`;
   tooltip.innerHTML = `
-    <div class="dept-tooltip-head">
-      <span class="dept-legend-dot" style="--dept-color: ${escapeHtml(color)}"></span>
-      <span>${escapeHtml(dept)}</span>
-    </div>
-    <div class="dept-tooltip-meta">${escapeHtml(matchLabel)}</div>
-    <div class="dept-tooltip-pts">${escapeHtml(pts)} pts</div>
+    <div class="dept-tooltip-meta" style="margin-bottom:0.2rem;">${escapeHtml(matchLabel)}</div>
+    ${rows.map(r => `
+      <div class="dept-tooltip-row">
+        <span class="dept-tooltip-row-left">
+          <span class="dept-legend-dot" style="--dept-color: ${r.color}"></span>
+          <span>${escapeHtml(r.dept)}</span>
+        </span>
+        <span class="dept-tooltip-row-val">${r.points} pts</span>
+      </div>
+    `).join("")}
   `;
 
   const stageRect = stage.getBoundingClientRect();
-  const nodeRect = nodeEl.getBoundingClientRect();
-  const relX = nodeRect.left - stageRect.left + nodeRect.width / 2;
-  const relY = nodeRect.top - stageRect.top;
+  const pxX = (snapX / W) * svgRect.width + (svgRect.left - stageRect.left);
+  const topY = Math.min(...rows.map(r => r.y));
+  const pxY = (topY / lastDeptChartMeta.H) * svgRect.height + (svgRect.top - stageRect.top);
 
-  const clampedX = Math.max(66, Math.min(stageRect.width - 66, relX));
-  const clampedY = Math.max(54, relY);
+  const clampedPxX = Math.max(78, Math.min(stageRect.width - 78, pxX));
+  const clampedPxY = Math.max(66, pxY - 6);
 
-  tooltip.style.left = `${clampedX}px`;
-  tooltip.style.top = `${clampedY}px`;
+  tooltip.style.left = `${clampedPxX}px`;
+  tooltip.style.top = `${clampedPxY}px`;
   tooltip.classList.remove("hidden");
 }
 
@@ -1841,6 +1873,7 @@ function renderStats() {
   const verifiedMatchesEl = document.getElementById("stats-verified-matches");
   const activeDeptsEl = document.getElementById("stats-active-depts");
   const legendEl = document.getElementById("dept-legend-pills");
+  const focusBadgeEl = document.getElementById("dept-prog-focus-badge");
   const svgWrapEl = document.getElementById("dept-progression-svg-wrap");
   const cardsContainer = document.getElementById("dept-battle-cards");
   const breakdownCountEl = document.getElementById("dept-breakdown-count");
@@ -1851,6 +1884,9 @@ function renderStats() {
     AppState.highlightedStatsDept = null;
   }
 
+  const focusedDept = AppState.highlightedStatsDept;
+  const isSingleFocus = Boolean(focusedDept);
+
   if (leadingDeptEl) leadingDeptEl.textContent = departments.length > 0 ? departments[0].dept : "—";
   if (verifiedMatchesEl) verifiedMatchesEl.textContent = totalRankedMatches;
   if (activeDeptsEl) activeDeptsEl.textContent = departments.length;
@@ -1858,10 +1894,27 @@ function renderStats() {
     breakdownCountEl.textContent = `${departments.length} department${departments.length === 1 ? "" : "s"}`;
   }
 
+  if (focusBadgeEl) {
+    if (isSingleFocus) {
+      focusBadgeEl.textContent = `Showing ${focusedDept} Only • Tap All to reset`;
+      focusBadgeEl.classList.remove("hidden");
+    } else {
+      focusBadgeEl.classList.add("hidden");
+    }
+  }
+
   if (legendEl) {
-    legendEl.innerHTML = departments.map(d => {
-      const isHighlighted = AppState.highlightedStatsDept === d.dept;
-      const isDimmed = AppState.highlightedStatsDept && !isHighlighted;
+    const allPillHTML = `
+      <button type="button"
+              class="dept-legend-pill ${!isSingleFocus ? "is-active" : ""}"
+              data-legend-dept="ALL"
+              style="--dept-color: #9E1B34">
+        <span>All</span>
+      </button>
+    `;
+    const deptPillsHTML = departments.map(d => {
+      const isHighlighted = focusedDept === d.dept;
+      const isDimmed = isSingleFocus && !isHighlighted;
       return `
         <button type="button"
                 class="dept-legend-pill ${isHighlighted ? "is-active" : ""} ${isDimmed ? "is-dimmed" : ""}"
@@ -1872,60 +1925,62 @@ function renderStats() {
         </button>
       `;
     }).join("");
+    legendEl.innerHTML = allPillHTML + deptPillsHTML;
   }
 
   hideDeptChartTooltip();
+  lastDeptChartMeta = null;
 
   if (svgWrapEl) {
     if (departments.length === 0) {
       svgWrapEl.innerHTML = `
         <div class="dept-chart-empty">
-          No verified student players yet. Department progression lines will appear automatically once players register.
+          No verified student players yet. Department progression curves will appear automatically once players register.
         </div>
       `;
     } else {
+      const visibleDepts = isSingleFocus
+        ? departments.filter(d => d.dept === focusedDept)
+        : departments;
+
       const W = 640;
-      const H = 270;
-      const padL = 52;
-      const padR = 20;
+      const H = 265;
+      const padL = 48;
+      const padR = 18;
       const padT = 18;
-      const padB = 34;
+      const padB = 32;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
 
-      const allPts = departments.flatMap(d => d.series.map(pt => pt.points));
+      const visiblePts = visibleDepts.flatMap(d => d.series.map(pt => pt.points));
       const minVal = 0;
-      const rawMax = Math.max(0, ...allPts);
+      const rawMax = Math.max(0, ...visiblePts);
       const roundStep = rawMax <= 160 ? 25 : 50;
       const maxVal = rawMax > 0
         ? Math.max(roundStep * 2, Math.ceil((rawMax / 0.8) / roundStep) * roundStep)
         : 100;
 
-      const stepCount = departments[0].series.length;
+      const stepCount = visibleDepts[0].series.length;
       const maxXIdx = Math.max(1, stepCount - 1);
 
-      // Downsample rendered nodes if there are very many matches so nodes stay clean & tappable
-      const sampleStride = stepCount > 18 ? Math.ceil(stepCount / 16) : 1;
-      const nodeIndices = [];
-      for (let i = 0; i < stepCount; i++) {
-        if (i === 0 || i === stepCount - 1 || i % sampleStride === 0) {
-          nodeIndices.push(i);
-        }
-      }
+      lastDeptChartMeta = {
+        W, H, padL, padR, padT, padB, plotW, plotH,
+        minVal, maxVal, maxXIdx, visibleDepts, totalRankedMatches
+      };
 
-      // Y-axis grid lines & ticks (5 ticks)
+      // Subtle dotted horizontal grid lines & left Y-axis ticks (5 ticks)
       const yGridSvg = [];
       for (let i = 0; i <= 4; i++) {
         const ratio = i / 4;
         const y = padT + plotH - ratio * plotH;
         const val = Math.round(minVal + ratio * (maxVal - minVal));
         yGridSvg.push(`
-          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(158, 27, 52, 0.09)" stroke-dasharray="4 4"/>
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(158, 27, 52, 0.12)" stroke-dasharray="2 4"/>
           <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#475569" font-size="11" font-weight="600">${val}</text>
         `);
       }
 
-      // X-axis vertical grid lines & ticks
+      // Subtle dotted vertical grid lines & bottom X-axis labels
       const xTickIndices = stepCount <= 6
         ? Array.from({ length: stepCount }, (_, i) => i)
         : Array.from(new Set([0, Math.round(maxXIdx * 0.25), Math.round(maxXIdx * 0.5), Math.round(maxXIdx * 0.75), maxXIdx]));
@@ -1936,59 +1991,58 @@ function renderStats() {
           ? (idx === 0 ? "Start" : "Now")
           : (idx === 0 ? "Start" : `M${idx}`);
         return `
-          <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(158, 27, 52, 0.09)" />
-          <text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#475569" font-size="11" font-weight="600">${label}</text>
+          <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(158, 27, 52, 0.12)" stroke-dasharray="2 4" />
+          <text x="${x.toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="#475569" font-size="11" font-weight="600">${label}</text>
         `;
       });
 
-      // Render lines (draw dimmed lines first, highlighted/leader on top)
-      const orderedDepts = [...departments].sort((a, b) => {
-        const aHi = AppState.highlightedStatsDept === a.dept ? 1 : 0;
-        const bHi = AppState.highlightedStatsDept === b.dept ? 1 : 0;
-        return aHi - bHi;
-      });
+      const baseLineY = (padT + plotH).toFixed(1);
+      const topOpacity = isSingleFocus ? "0.35" : "0.14";
+      const bottomOpacity = isSingleFocus ? "0.02" : "0.0";
 
-      const linesSvg = orderedDepts.map(d => {
-        const isDimmed = AppState.highlightedStatsDept && AppState.highlightedStatsDept !== d.dept;
-        const coords = d.series.map((pt, idx) => {
-          const x = padL + (idx / maxXIdx) * plotW;
-          const y = padT + plotH - ((pt.points - minVal) / (maxVal - minVal)) * plotH;
-          return { x, y, pt };
-        });
+      const defsSvg = visibleDepts.map((d, idx) => `
+        <linearGradient id="deptAreaGrad_${idx}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${d.color}" stop-opacity="${topOpacity}"/>
+          <stop offset="100%" stop-color="${d.color}" stop-opacity="${bottomOpacity}"/>
+        </linearGradient>
+      `).join("");
 
-        const pathD = buildSmoothSvgPath(coords);
-        const nodesSvg = nodeIndices.map(idx => {
-          const c = coords[idx];
-          return `
-            <circle class="dept-node-circle"
-                    cx="${c.x.toFixed(1)}"
-                    cy="${c.y.toFixed(1)}"
-                    r="5.5"
-                    fill="${d.color}"
-                    stroke="#FFFFFF"
-                    stroke-width="2.2"
-                    data-dept="${escapeHtml(d.dept)}"
-                    data-color="${d.color}"
-                    data-label="${escapeHtml(c.pt.label)}"
-                    data-points="${c.pt.points}" />
-          `;
-        }).join("");
+      const curvesSvg = visibleDepts.map((d, idx) => {
+        // Use distinct inflection points (Start + each point gain + final point) to eliminate flat horizontal step plateaus
+        const keyPoints = [];
+        for (let i = 0; i < d.series.length; i++) {
+          const isFirst = i === 0;
+          const isLast = i === d.series.length - 1;
+          const changed = i > 0 && d.series[i].points !== d.series[i - 1].points;
+          if (isFirst || isLast || changed) {
+            const x = padL + (i / maxXIdx) * plotW;
+            const y = padT + plotH - ((d.series[i].points - minVal) / (maxVal - minVal)) * plotH;
+            keyPoints.push({ x, y });
+          }
+        }
+
+        const lineD = buildSmoothSvgPath(keyPoints);
+        const lastPt = keyPoints[keyPoints.length - 1];
+        const firstPt = keyPoints[0];
+        const areaD = `${lineD} L ${lastPt.x.toFixed(1)} ${baseLineY} L ${firstPt.x.toFixed(1)} ${baseLineY} Z`;
 
         return `
-          <g class="dept-line-group ${isDimmed ? "is-dimmed" : ""}">
-            <path class="dept-line-path"
-                  d="${pathD}"
-                  stroke="${d.color}" />
-            ${nodesSvg}
+          <g class="dept-line-group">
+            <path d="${areaD}" fill="url(#deptAreaGrad_${idx})" />
+            <path class="dept-line-path" d="${lineD}" stroke="${d.color}" />
           </g>
         `;
       }).join("");
 
       svgWrapEl.innerHTML = `
-        <svg class="dept-progression-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Department Battle cumulative points progression chart">
+        <svg class="dept-progression-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Department Battle smooth area-gradient points progression chart">
+          <defs>${defsSvg}</defs>
           ${yGridSvg.join("")}
           ${xGridSvg.join("")}
-          ${linesSvg}
+          ${curvesSvg}
+          <line id="dept-crosshair-line" class="dept-crosshair-line" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" style="display:none;" />
+          <g id="dept-crosshair-dots" style="display:none;"></g>
+          <rect class="dept-scrub-overlay" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" />
         </svg>
       `;
     }
@@ -2000,10 +2054,11 @@ function renderStats() {
     } else {
       cardsContainer.innerHTML = departments.map((d, idx) => {
         const isLeader = idx === 0;
+        const isFocused = focusedDept === d.dept;
         const mvpName = d.mvp ? escapeHtml(d.mvp.name) : "—";
         const mvpPts = d.mvp ? `${d.mvp.points} pts` : "—";
         return `
-          <div class="dept-mini-card ${isLeader ? "is-leader" : ""}">
+          <div class="dept-mini-card ${isLeader ? "is-leader" : ""} ${isFocused ? "is-focused" : ""}" data-card-dept="${escapeHtml(d.dept)}" style="--dept-color: ${d.color};">
             <div class="dept-mini-top">
               <div class="dept-mini-badge-wrap">
                 <span class="dept-color-dot" style="background-color: ${d.color};"></span>
@@ -2031,7 +2086,7 @@ function renderStats() {
 
             <div class="dept-mini-mvp">
               <span class="dept-mini-mvp-label">Dept MVP</span>
-              <span class="dept-mini-mvp-player" ${d.mvp ? `data-uid="${d.mvp.uid}" onclick="openPublicPlayerProfile('${d.mvp.uid}')"` : ""}>
+              <span class="dept-mini-mvp-player" ${d.mvp ? `data-uid="${d.mvp.uid}" onclick="event.stopPropagation(); openPublicPlayerProfile('${d.mvp.uid}')"` : ""}>
                 <span class="dept-mini-mvp-name" title="${mvpName}">${mvpName}</span>
                 <span class="dept-mini-mvp-pts">${mvpPts}</span>
               </span>
@@ -3745,28 +3800,47 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Department Battle legend pills & node tooltip (#tab-stats)
+  // Department Battle legend pills, focus badge, clickable cards & crosshair scrub (#tab-stats)
   const deptLegendPills = document.getElementById("dept-legend-pills");
   if (deptLegendPills) {
     deptLegendPills.addEventListener("click", (e) => {
       const pill = e.target.closest("[data-legend-dept]");
       if (!pill || !pill.dataset.legendDept) return;
       const chosen = pill.dataset.legendDept;
-      AppState.highlightedStatsDept = AppState.highlightedStatsDept === chosen ? null : chosen;
+      AppState.highlightedStatsDept = (chosen === "ALL" || AppState.highlightedStatsDept === chosen) ? null : chosen;
       renderStats();
     });
   }
 
+  document.getElementById("dept-prog-focus-badge")?.addEventListener("click", () => {
+    AppState.highlightedStatsDept = null;
+    renderStats();
+  });
+
+  document.getElementById("dept-battle-cards")?.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-card-dept]");
+    if (!card || !card.dataset.cardDept) return;
+    const chosen = card.dataset.cardDept;
+    AppState.highlightedStatsDept = AppState.highlightedStatsDept === chosen ? null : chosen;
+    renderStats();
+  });
+
   const deptChartStage = document.getElementById("dept-chart-stage");
   if (deptChartStage) {
-    deptChartStage.addEventListener("click", (e) => {
-      const node = e.target.closest(".dept-node-circle");
-      if (node) {
-        e.stopPropagation();
-        showDeptChartTooltip(node);
-      } else {
-        hideDeptChartTooltip();
+    deptChartStage.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".dept-progression-svg")) {
+        handleDeptChartScrub(e.clientX);
       }
+    });
+    deptChartStage.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" || e.buttons > 0) {
+        if (e.target.closest(".dept-progression-svg")) {
+          handleDeptChartScrub(e.clientX);
+        }
+      }
+    });
+    deptChartStage.addEventListener("pointerleave", () => {
+      hideDeptChartTooltip();
     });
   }
 

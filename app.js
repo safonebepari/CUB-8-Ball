@@ -571,6 +571,9 @@ async function submitMatch(matchData) {
       opponentId: opponent.uid,
       submittedBy: AppState.currentUser.uid,
       status: "pending",
+      winnerDelta: 20,
+      loserDelta: -15,
+      pointsDelta: 20,
       createdAt: serverTimestamp(),
       // Denormalized display metadata
       submitterName: AppState.currentUser.name,
@@ -1035,7 +1038,7 @@ async function adminQuickDeleteFeedMatch(matchId) {
   }
 
   const shouldRevert = confirm(
-    "Remove this match from the Recent Matches Feed?\n\n• Click OK to Delete & Revert (+20 pts / win-loss stats)\n• Click Cancel for Delete Only (or Abort)"
+    "Remove this match from the Recent Matches Feed?\n\n• Click OK to Delete & Revert (+20 / -15 pts & win-loss stats)\n• Click Cancel for Delete Only (or Abort)"
   );
 
   if (shouldRevert) {
@@ -1675,34 +1678,77 @@ function normalizeDepartmentCode(rawDept) {
   return cleaned;
 }
 
-function buildSmoothSvgPath(points) {
+function buildMonotoneSplinePath(points) {
   if (!points || points.length === 0) return "";
   if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
   if (points.length === 2) {
-    return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)} L ${points[1].x.toFixed(1)} ${points[1].y.toFixed(1)}`;
+    const p0 = points[0];
+    const p1 = points[1];
+    const dx = p1.x - p0.x;
+    const cp1x = p0.x + dx / 3;
+    const cp2x = p1.x - dx / 3;
+    return `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} C ${cp1x.toFixed(1)} ${p0.y.toFixed(1)}, ${cp2x.toFixed(1)} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+
+  const n = points.length;
+  const dx = new Array(n - 1);
+  const dy = new Array(n - 1);
+  const slopes = new Array(n - 1);
+
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = points[i + 1].x - points[i].x;
+    dy[i] = points[i + 1].y - points[i].y;
+    slopes[i] = dx[i] !== 0 ? dy[i] / dx[i] : 0;
+  }
+
+  // Fritsch-Carlson monotone cubic Hermite tangents (monotoneX)
+  const m = new Array(n);
+  m[0] = slopes[0];
+  m[n - 1] = slopes[n - 2];
+
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      m[i] = 0;
+    } else {
+      const w1 = dx[i - 1] + 2 * dx[i];
+      const w2 = 2 * dx[i - 1] + dx[i];
+      m[i] = (w1 + w2) / (w1 / slopes[i - 1] + w2 / slopes[i]);
+    }
+  }
+
+  // Enforce strict monotonicity (no overshoot, no backward loops)
+  for (let i = 0; i < n - 1; i++) {
+    if (slopes[i] === 0) {
+      m[i] = 0;
+      m[i + 1] = 0;
+    } else {
+      const alpha = m[i] / slopes[i];
+      const beta = m[i + 1] / slopes[i];
+      const magSq = alpha * alpha + beta * beta;
+      if (magSq > 9) {
+        const tau = 3 / Math.sqrt(magSq);
+        m[i] = tau * alpha * slopes[i];
+        m[i + 1] = tau * beta * slopes[i];
+      }
+    }
   }
 
   let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const rawCp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const rawCp2y = p2.y - (p3.y - p1.y) / 6;
-
-    // Clamp control point Y within segment bounds so curves stay monotone and never dip below 0
-    const segMinY = Math.min(p1.y, p2.y);
-    const segMaxY = Math.max(p1.y, p2.y);
-    const cp1y = Math.max(segMinY, Math.min(segMaxY, rawCp1y));
-    const cp2y = Math.max(segMinY, Math.min(segMaxY, rawCp2y));
-
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const h = dx[i];
+    const cp1x = p0.x + h / 3;
+    const cp1y = p0.y + (m[i] * h) / 3;
+    const cp2x = p1.x - h / 3;
+    const cp2y = p1.y - (m[i + 1] * h) / 3;
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
   }
   return d;
+}
+
+function buildSmoothSvgPath(points) {
+  return buildMonotoneSplinePath(points);
 }
 
 function computeDepartmentProgression() {
@@ -1777,21 +1823,13 @@ function computeDepartmentProgression() {
 
   approvedMatches.forEach((m, idx) => {
     const winnerId = getWinnerId(m);
-    const loserId = getLoserId(m);
     const winnerDept = playerDeptByUid.get(winnerId);
-    const loserDept = playerDeptByUid.get(loserId);
     const winDelta = typeof m.winnerDelta === "number" && m.winnerDelta > 0
       ? m.winnerDelta
       : (typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20);
-    const loseDelta = typeof m.loserDelta === "number" && m.loserDelta < 0
-      ? m.loserDelta
-      : -15;
 
     if (winnerDept && runningPts.has(winnerDept)) {
       runningPts.set(winnerDept, runningPts.get(winnerDept) + winDelta);
-    }
-    if (loserDept && runningPts.has(loserDept)) {
-      runningPts.set(loserDept, runningPts.get(loserDept) + loseDelta);
     }
 
     const matchNum = idx + 1;
@@ -1984,19 +2022,12 @@ function renderStats() {
       const plotH = H - padT - padB;
 
       const visiblePts = visibleDepts.flatMap(d => d.series.map(pt => pt.points));
-      const rawMin = Math.min(0, ...visiblePts);
+      const minVal = 0;
       const rawMax = Math.max(0, ...visiblePts);
-      let minVal = 0;
-      let maxVal = 100;
-      if (rawMin !== rawMax) {
-        const span = Math.max(40, rawMax - rawMin);
-        const roundStep = span <= 160 ? 20 : (span <= 320 ? 25 : 50);
-        minVal = rawMin < 0
-          ? Math.floor((rawMin - span * 0.12) / roundStep) * roundStep
-          : 0;
-        maxVal = Math.ceil((rawMax + span * 0.14) / roundStep) * roundStep;
-        if (maxVal === minVal) maxVal = minVal + roundStep;
-      }
+      const roundStep = rawMax <= 160 ? 25 : 50;
+      const maxVal = rawMax > 0
+        ? Math.max(roundStep * 2, Math.ceil((rawMax / 0.8) / roundStep) * roundStep)
+        : 100;
 
       const stepCount = visibleDepts[0].series.length;
       const maxXIdx = Math.max(1, stepCount - 1);
@@ -2045,13 +2076,8 @@ function renderStats() {
         </linearGradient>
       `).join("");
 
-      // Optional 0-line reference when chart includes negative dips
-      const zeroLineSvg = minVal < 0 && maxVal > 0
-        ? `<line x1="${padL}" y1="${(padT + plotH - ((0 - minVal) / (maxVal - minVal)) * plotH).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH - ((0 - minVal) / (maxVal - minVal)) * plotH).toFixed(1)}" stroke="rgba(15, 23, 42, 0.22)" stroke-width="1.2" />`
-        : "";
-
       const curvesSvg = visibleDepts.map((d, idx) => {
-        // Use distinct inflection points (Start + each win/loss shift + final point) for organic Bezier waves
+        // Use distinct inflection points (Start + each point gain + final point) with Monotone Cubic Hermite Spline (monotoneX)
         const keyPoints = [];
         for (let i = 0; i < d.series.length; i++) {
           const isFirst = i === 0;
@@ -2064,7 +2090,7 @@ function renderStats() {
           }
         }
 
-        const lineD = buildRatingBezierPath(keyPoints, padT, padT + plotH);
+        const lineD = buildMonotoneSplinePath(keyPoints);
         const lastPt = keyPoints[keyPoints.length - 1];
         const firstPt = keyPoints[0];
         const areaD = `${lineD} L ${lastPt.x.toFixed(1)} ${baseLineY} L ${firstPt.x.toFixed(1)} ${baseLineY} Z`;
@@ -2082,7 +2108,6 @@ function renderStats() {
           <defs>${defsSvg}</defs>
           ${yGridSvg.join("")}
           ${xGridSvg.join("")}
-          ${zeroLineSvg}
           ${curvesSvg}
           <line id="dept-crosshair-line" class="dept-crosshair-line" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" style="display:none;" />
           <g id="dept-crosshair-dots" style="display:none;"></g>
@@ -2380,10 +2405,10 @@ function renderRecentMatches() {
         </div>
         ${isAdmin() ? `
           <div class="feed-right-cluster">
-            <div class="feed-pts-badge">+20 pts</div>
+            <div class="feed-pts-badge">+20 / -15</div>
             ${adminTrashBtn}
           </div>
-        ` : `<div class="feed-pts-badge">+20 pts</div>`}
+        ` : `<div class="feed-pts-badge">+20 / -15</div>`}
       </div>
     `;
   }).join("");
@@ -2975,7 +3000,7 @@ function renderAdminPanel() {
 
             <div class="approval-claim-box">
               <div class="claim-narrative">
-                Claimed Winner: <strong>${escapeHtml(winName)}</strong> (+20 pts)
+                Claimed Winner: <strong>${escapeHtml(winName)}</strong> (+20 / -15)
               </div>
             </div>
 

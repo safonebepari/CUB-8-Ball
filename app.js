@@ -31,7 +31,8 @@ import {
   runTransaction,
   writeBatch,
   increment,
-  serverTimestamp
+  serverTimestamp,
+  Timestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // Firebase Project Configuration
@@ -1258,6 +1259,234 @@ async function adminResetSeasonPoints() {
     console.error("Season reset failed:", err);
     showToast("Failed to reset season points.", "error");
     return false;
+  }
+}
+
+function buildDemoSeedDataset() {
+  const nowMs = Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  const demoPlayers = [
+    // CSE (5 players)
+    { uid: "demo_cse_1", name: "Tanvir Ahmed", studentId: "263-040-11", department: "CSE", points: 1240, wins: 12, losses: 3 },
+    { uid: "demo_cse_2", name: "Rafiqul Islam", studentId: "263-040-18", department: "CSE", points: 1160, wins: 8, losses: 4 },
+    { uid: "demo_cse_3", name: "Nusrat Jahan", studentId: "263-040-25", department: "CSE", points: 1080, wins: 5, losses: 3 },
+    { uid: "demo_cse_4", name: "Mehedi Hasan", studentId: "263-040-32", department: "CSE", points: 1020, wins: 3, losses: 4 },
+    { uid: "demo_cse_5", name: "Sajid Karim", studentId: "263-040-47", department: "CSE", points: 960, wins: 1, losses: 4 },
+
+    // BBA (5 players)
+    { uid: "demo_bba_1", name: "Farhan Sadik", studentId: "261-012-09", department: "BBA", points: 1210, wins: 11, losses: 3 },
+    { uid: "demo_bba_2", name: "Tasnim Akter", studentId: "261-012-14", department: "BBA", points: 1130, wins: 7, losses: 3 },
+    { uid: "demo_bba_3", name: "Arafat Hossain", studentId: "261-012-22", department: "BBA", points: 1060, wins: 4, losses: 3 },
+    { uid: "demo_bba_4", name: "Maliha Chowdhury", studentId: "261-012-35", department: "BBA", points: 1000, wins: 2, losses: 3 },
+    { uid: "demo_bba_5", name: "Nayeem Rahman", studentId: "261-012-41", department: "BBA", points: 940, wins: 1, losses: 5 },
+
+    // EEE (4 players)
+    { uid: "demo_eee_1", name: "Zahidul Islam", studentId: "262-025-06", department: "EEE", points: 1160, wins: 9, losses: 3 },
+    { uid: "demo_eee_2", name: "Sadia Afrin", studentId: "262-025-19", department: "EEE", points: 1090, wins: 6, losses: 4 },
+    { uid: "demo_eee_3", name: "Rashedul Karim", studentId: "262-025-28", department: "EEE", points: 1010, wins: 3, losses: 4 },
+    { uid: "demo_eee_4", name: "Imran Mahmud", studentId: "262-025-33", department: "EEE", points: 950, wins: 1, losses: 4 },
+
+    // ENG (4 players)
+    { uid: "demo_eng_1", name: "Samira Kabir", studentId: "261-050-04", department: "ENG", points: 1120, wins: 7, losses: 2 },
+    { uid: "demo_eng_2", name: "Tariqul Aziz", studentId: "261-050-15", department: "ENG", points: 1050, wins: 4, losses: 3 },
+    { uid: "demo_eng_3", name: "Fariha Islam", studentId: "261-050-21", department: "ENG", points: 990, wins: 2, losses: 4 },
+    { uid: "demo_eng_4", name: "Adnan Sami", studentId: "261-050-29", department: "ENG", points: 930, wins: 1, losses: 5 },
+
+    // LLB (4 players)
+    { uid: "demo_llb_1", name: "Mahmudul Hasan", studentId: "262-070-08", department: "LLB", points: 1140, wins: 8, losses: 3 },
+    { uid: "demo_llb_2", name: "Jannatul Ferdous", studentId: "262-070-13", department: "LLB", points: 1070, wins: 5, losses: 3 },
+    { uid: "demo_llb_3", name: "Shakil Ahmed", studentId: "262-070-24", department: "LLB", points: 1000, wins: 3, losses: 4 },
+    { uid: "demo_llb_4", name: "Rifat Jahan", studentId: "262-070-36", department: "LLB", points: 940, wins: 1, losses: 4 }
+  ].map((p, idx) => ({
+    ...p,
+    email: `${p.uid}@demo.cub.edu.bd`,
+    photoURL: "",
+    role: "student",
+    isPlayer: true,
+    isBanned: false,
+    isStudentAdmin: false,
+    isDemo: true,
+    matchesPlayed: p.wins + p.losses,
+    createdAt: Timestamp.fromMillis(nowMs - (15 * DAY_MS) + idx * 60000)
+  }));
+
+  const byUid = Object.fromEntries(demoPlayers.map(p => [p.uid, p]));
+
+  // 28 chronological verified matches spanning the past 14 days
+  const matchPairs = [
+    ["demo_cse_1", "demo_bba_2", "demo_cse_1"],
+    ["demo_bba_1", "demo_eee_2", "demo_bba_1"],
+    ["demo_eee_1", "demo_eng_2", "demo_eee_1"],
+    ["demo_llb_1", "demo_cse_4", "demo_llb_1"],
+    ["demo_eng_1", "demo_bba_4", "demo_eng_1"],
+    ["demo_cse_2", "demo_llb_3", "demo_cse_2"],
+    ["demo_bba_2", "demo_eng_3", "demo_bba_2"],
+    ["demo_cse_1", "demo_eee_1", "demo_cse_1"],
+    ["demo_llb_2", "demo_bba_5", "demo_llb_2"],
+    ["demo_bba_1", "demo_cse_3", "demo_bba_1"],
+    ["demo_eee_1", "demo_llb_4", "demo_eee_1"],
+    ["demo_eng_2", "demo_cse_5", "demo_eng_2"],
+    ["demo_cse_3", "demo_bba_3", "demo_cse_3"],
+    ["demo_bba_3", "demo_eee_4", "demo_bba_3"],
+    ["demo_eee_2", "demo_eng_4", "demo_eee_2"],
+    ["demo_llb_1", "demo_eng_1", "demo_llb_1"],
+    ["demo_cse_1", "demo_bba_1", "demo_cse_1"],
+    ["demo_bba_1", "demo_llb_2", "demo_bba_1"],
+    ["demo_eng_1", "demo_eee_3", "demo_eng_1"],
+    ["demo_cse_2", "demo_eee_2", "demo_cse_2"],
+    ["demo_llb_2", "demo_cse_4", "demo_llb_2"],
+    ["demo_eee_1", "demo_bba_3", "demo_eee_1"],
+    ["demo_bba_2", "demo_llb_3", "demo_bba_2"],
+    ["demo_cse_1", "demo_llb_1", "demo_cse_1"],
+    ["demo_eng_1", "demo_cse_5", "demo_eng_1"],
+    ["demo_bba_1", "demo_eee_1", "demo_bba_1"],
+    ["demo_cse_2", "demo_eng_2", "demo_cse_2"],
+    ["demo_cse_1", "demo_bba_2", "demo_cse_1"]
+  ];
+
+  const adminUid = AppState.currentUser?.uid || "demo_admin";
+  const demoMatches = matchPairs.map(([subId, oppId, winId], idx) => {
+    const sub = byUid[subId];
+    const opp = byUid[oppId];
+    const win = byUid[winId];
+    const lose = winId === subId ? opp : sub;
+    const matchMs = nowMs - Math.round(((matchPairs.length - idx) / matchPairs.length) * 13.5 * DAY_MS);
+    const ts = Timestamp.fromMillis(matchMs);
+    const num = String(idx + 1).padStart(2, "0");
+
+    return {
+      id: `demo_match_${num}`,
+      submitterId: sub.uid,
+      submitterName: sub.name,
+      submitterStudentId: sub.studentId,
+      opponentId: opp.uid,
+      opponentName: opp.name,
+      opponentStudentId: opp.studentId,
+      winnerId: win.uid,
+      winnerName: win.name,
+      loserId: lose.uid,
+      loserName: lose.name,
+      status: "approved",
+      notes: "Demo ranked campus match",
+      isDemo: true,
+      createdAt: ts,
+      approvedAt: Timestamp.fromMillis(matchMs + 120000),
+      approvedBy: adminUid
+    };
+  });
+
+  return { demoPlayers, demoMatches };
+}
+
+async function adminSeedDemoData() {
+  if (!isFullAdmin()) {
+    showToast("Access denied: Full Admin privileges required.", "error");
+    return false;
+  }
+
+  const seedBtn = document.getElementById("btn-admin-seed-demo");
+  const delBtn = document.getElementById("btn-admin-delete-demo");
+  const prevText = seedBtn ? seedBtn.textContent : "";
+
+  try {
+    if (seedBtn) {
+      seedBtn.disabled = true;
+      seedBtn.textContent = "Seeding Demo Data...";
+    }
+    if (delBtn) delBtn.disabled = true;
+
+    const { demoPlayers, demoMatches } = buildDemoSeedDataset();
+    const batch = writeBatch(db);
+
+    demoPlayers.forEach(p => {
+      batch.set(doc(db, "users", p.uid), p);
+    });
+
+    demoMatches.forEach(m => {
+      const { id, ...matchDoc } = m;
+      batch.set(doc(db, "matches", id), matchDoc);
+    });
+
+    await batch.commit();
+    showToast(`Seeded ${demoPlayers.length} demo players across 5 depts and ${demoMatches.length} verified matches!`, "success");
+    return true;
+  } catch (err) {
+    console.error("Demo seed failed:", err);
+    showToast("Failed to seed demo data.", "error");
+    return false;
+  } finally {
+    if (seedBtn) {
+      seedBtn.disabled = false;
+      seedBtn.textContent = prevText || "+ Seed Demo Players & Matches";
+    }
+    if (delBtn) delBtn.disabled = false;
+  }
+}
+
+async function adminDeleteDemoData() {
+  if (!isFullAdmin()) {
+    showToast("Access denied: Full Admin privileges required.", "error");
+    return false;
+  }
+
+  if (!confirm("Delete all demo players and demo matches?")) {
+    return false;
+  }
+
+  const seedBtn = document.getElementById("btn-admin-seed-demo");
+  const delBtn = document.getElementById("btn-admin-delete-demo");
+  const prevText = delBtn ? delBtn.textContent : "";
+
+  try {
+    if (delBtn) {
+      delBtn.disabled = true;
+      delBtn.textContent = "Deleting Demo Data...";
+    }
+    if (seedBtn) seedBtn.disabled = true;
+
+    const [usersSnap, matchesSnap] = await Promise.all([
+      getDocs(collection(db, "users")),
+      getDocs(collection(db, "matches"))
+    ]);
+
+    const demoRefs = [];
+    usersSnap.docs.forEach(d => {
+      const data = d.data();
+      if (data.isDemo === true || d.id.startsWith("demo_")) {
+        demoRefs.push(d.ref);
+      }
+    });
+    matchesSnap.docs.forEach(d => {
+      const data = d.data();
+      if (data.isDemo === true || d.id.startsWith("demo_")) {
+        demoRefs.push(d.ref);
+      }
+    });
+
+    if (demoRefs.length === 0) {
+      showToast("No demo players or matches found to delete.", "info");
+      return true;
+    }
+
+    for (let i = 0; i < demoRefs.length; i += 450) {
+      const batch = writeBatch(db);
+      demoRefs.slice(i, i + 450).forEach(ref => batch.delete(ref));
+      await batch.commit();
+    }
+
+    showToast(`Deleted ${demoRefs.length} demo records cleanly. Real accounts & matches untouched.`, "success");
+    return true;
+  } catch (err) {
+    console.error("Demo delete failed:", err);
+    showToast("Failed to delete demo data.", "error");
+    return false;
+  } finally {
+    if (delBtn) {
+      delBtn.disabled = false;
+      delBtn.textContent = prevText || "Delete All Demo Data";
+    }
+    if (seedBtn) seedBtn.disabled = false;
   }
 }
 
@@ -2495,6 +2724,7 @@ function renderAdminPanel() {
   const pendingTileEl = document.getElementById("admin-stat-pending-tile");
   const pendingSectionEl = document.getElementById("admin-pending-section");
   const historySectionEl = document.getElementById("admin-history-section");
+  const demoSectionEl = document.getElementById("admin-demo-section");
   const dangerSectionEl = document.getElementById("admin-danger-section");
 
   const superAdmin = isSuperAdmin();
@@ -2516,6 +2746,7 @@ function renderAdminPanel() {
   if (pendingTileEl) pendingTileEl.classList.toggle("hidden", studentAdmin);
   if (pendingSectionEl) pendingSectionEl.classList.toggle("hidden", studentAdmin);
   if (historySectionEl) historySectionEl.classList.toggle("hidden", studentAdmin);
+  if (demoSectionEl) demoSectionEl.classList.toggle("hidden", studentAdmin);
   if (dangerSectionEl) dangerSectionEl.classList.toggle("hidden", studentAdmin);
 
   const statPendingEl = document.getElementById("admin-stat-pending");
@@ -2705,6 +2936,7 @@ function renderAdminPanel() {
         const isProtectedFromMe = facultyAdmin && isTargetSuper;
 
         const roleBadges = [
+          p.isDemo === true || (p.uid || "").startsWith("demo_") ? `<span class="admin-role-pill demo-tag">[DEMO]</span>` : "",
           isTargetSuper ? `<span class="admin-role-pill super">Super Admin</span>` : "",
           isTargetFaculty ? `<span class="admin-role-pill faculty">Faculty • Proctor</span>` : "",
           isTargetStudentAdmin ? `<span class="admin-role-pill student-mod">Point Admin</span>` : "",
@@ -3179,8 +3411,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Admin Panel Filter & Season Reset
+  // Admin Panel Filter, Demo Sandbox & Season Reset
   document.getElementById("admin-player-search")?.addEventListener("input", renderAdminPanel);
+  document.getElementById("btn-admin-seed-demo")?.addEventListener("click", adminSeedDemoData);
+  document.getElementById("btn-admin-delete-demo")?.addEventListener("click", adminDeleteDemoData);
   document.getElementById("btn-admin-reset-season")?.addEventListener("click", adminResetSeasonPoints);
 
   // Initial render & 1s Rejection Grace Period Timer

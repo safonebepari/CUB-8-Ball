@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -738,7 +738,23 @@
           </div>
         </div>
 
-        <!-- Section 4: Season Danger Zone -->
+        <!-- Section 4: Demo & Testing Sandbox -->
+        <div class="admin-demo-card" id="admin-demo-section">
+          <div class="admin-demo-info">
+            <h4>Demo &amp; Testing Sandbox</h4>
+            <p>Populate 22 multi-department demo players and 28 chronological matches to test the Leaderboard and Department Battle graph, or wipe all demo records cleanly.</p>
+          </div>
+          <div class="admin-demo-actions">
+            <button type="button" id="btn-admin-seed-demo" class="btn-demo-seed">
+              + Seed Demo Players &amp; Matches
+            </button>
+            <button type="button" id="btn-admin-delete-demo" class="btn-demo-delete">
+              Delete All Demo Data
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 5: Season Danger Zone -->
         <div class="admin-danger-card" id="admin-danger-section">
           <div class="admin-danger-info">
             <h4>Season Reset Control</h4>
@@ -932,6 +948,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- App Logic (ES Module with Firebase v13.4.0) -->
-  <script type="module" src="app.js?v=11"></script>
+  <script type="module" src="app.js?v=12"></script>
 </body>
 </html>

@@ -3008,6 +3008,93 @@ input:-webkit-autofill:focus {
 }
 
 /* ===================================================================
+   Admin Demo & Testing Sandbox + [DEMO] Badge
+   =================================================================== */
+.admin-demo-card {
+  margin-top: 1.5rem;
+  background-color: #FAF9F6;
+  border: 1px solid rgba(158, 27, 52, 0.24);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-demo-info h4 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.admin-demo-info p {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+.admin-demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.btn-demo-seed {
+  background-color: #9E1B34;
+  color: #ffffff;
+  border: 1px solid #9E1B34;
+  border-radius: var(--radius-md);
+  padding: 0.55rem 0.95rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.15s ease, opacity 0.18s ease;
+}
+
+.btn-demo-seed:hover:not(:disabled) {
+  background-color: #82152a;
+  transform: translateY(-1px);
+}
+
+.btn-demo-seed:disabled,
+.btn-demo-delete:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-demo-delete {
+  background-color: #334155;
+  color: #ffffff;
+  border: 1px solid #1e293b;
+  border-radius: var(--radius-md);
+  padding: 0.55rem 0.95rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease, opacity 0.18s ease;
+}
+
+.btn-demo-delete:hover:not(:disabled) {
+  background-color: #b91c1c;
+  border-color: #991b1b;
+  transform: translateY(-1px);
+}
+
+.admin-role-pill.demo-tag {
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.4px;
+}
+
+/* ===================================================================
    Mobile Bottom Navigation Bar (White Frosted Glass)
    =================================================================== */
 .mobile-bottom-nav {

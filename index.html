@@ -622,7 +622,7 @@
                 </div>
                 <div class="stat-box">
                   <span class="stat-num" id="stats-verified-matches">0</span>
-                  <span class="stat-lbl">Verified Matches</span>
+                  <span class="stat-lbl">Ranked Matches</span>
                 </div>
                 <div class="stat-box">
                   <span class="stat-num" id="stats-active-depts">0</span>
@@ -632,28 +632,33 @@
             </div>
           </div>
 
-          <!-- Interactive Horizontal Bar Chart Card -->
-          <div class="dept-battle-chart-card">
-            <div class="dept-chart-header">
-              <div class="dept-chart-title-wrap">
-                <h3 class="dept-chart-title">Department Standings</h3>
-                <span class="dept-chart-sub" id="dept-chart-metric-label">Ranked by Total Points</span>
+          <!-- Interactive Multi-Line Progression Chart Card -->
+          <div class="dept-progression-card">
+            <div class="dept-prog-header">
+              <div>
+                <h3 class="dept-prog-title">Points Progression</h3>
+                <span class="dept-prog-sub">Cumulative points across ranked campus matches</span>
               </div>
-              <div class="dept-metric-toggle" id="dept-metric-toggle" role="group" aria-label="Department comparison metric">
-                <button type="button" class="dept-metric-pill active" data-dept-metric="totalPoints">Total Points</button>
-                <button type="button" class="dept-metric-pill" data-dept-metric="avgPoints">Avg Points</button>
-                <button type="button" class="dept-metric-pill" data-dept-metric="totalWins">Total Wins</button>
-              </div>
+              <span class="dept-prog-hint">Tap any node for details</span>
             </div>
 
-            <div class="dept-battle-bars" id="dept-battle-bars">
+            <!-- Clickable Color-Coded Department Legend Pills -->
+            <div class="dept-legend-pills" id="dept-legend-pills" role="group" aria-label="Toggle or highlight department lines">
               <!-- Injected dynamically via JS -->
+            </div>
+
+            <!-- Responsive SVG Chart + Floating Tooltip -->
+            <div class="dept-chart-stage" id="dept-chart-stage">
+              <div class="dept-chart-tooltip hidden" id="dept-chart-tooltip" role="status" aria-live="polite"></div>
+              <div id="dept-progression-svg-wrap" class="dept-progression-svg-wrap">
+                <!-- Injected dynamically via JS -->
+              </div>
             </div>
           </div>
 
-          <!-- Department Breakdown Mini-Cards -->
+          <!-- Department Standings & MVP Cards -->
           <div class="section-heading-row" style="margin-top: 1.4rem;">
-            <h3 class="section-heading">Department Breakdown</h3>
+            <h3 class="section-heading">Department Standings</h3>
             <span class="sub-counter" id="dept-breakdown-count">0 departments</span>
           </div>
 

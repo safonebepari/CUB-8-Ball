@@ -71,7 +71,7 @@ const AppState = {
   currentUser: null,
   activeTab: "leaderboard",
   activeDept: "ALL",
-  activeStatsMetric: "totalPoints",
+  highlightedStatsDept: null,
   usersLoaded: false,
   matchesLoaded: false
 };
@@ -1365,6 +1365,18 @@ function matchesDepartment(player, deptFilter) {
   return dept.includes(deptFilter);
 }
 
+const DEPT_COLORS = {
+  CSE: "#38BDF8",
+  BBA: "#F43F5E",
+  EEE: "#FBBF24",
+  ENG: "#34D399",
+  LLB: "#A78BFA"
+};
+
+function getDepartmentColor(deptCode) {
+  return DEPT_COLORS[deptCode] || "#FB923C";
+}
+
 function normalizeDepartmentCode(rawDept) {
   const cleaned = String(rawDept || "").trim().toUpperCase();
   if (!cleaned) return "OTHER";
@@ -1376,36 +1388,51 @@ function normalizeDepartmentCode(rawDept) {
   return cleaned;
 }
 
-function getDeptMetricValue(deptRow, metric) {
-  if (metric === "avgPoints") return deptRow.avgPoints;
-  if (metric === "totalWins") return deptRow.totalWins;
-  return deptRow.totalPoints;
+function buildSmoothSvgPath(points) {
+  if (!points || points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  if (points.length === 2) {
+    return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)} L ${points[1].x.toFixed(1)} ${points[1].y.toFixed(1)}`;
+  }
+
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
 }
 
-function formatDeptMetricValue(value, metric) {
-  if (metric === "avgPoints") return `${value} avg`;
-  if (metric === "totalWins") return `${value} win${value === 1 ? "" : "s"}`;
-  return `${value} pts`;
-}
-
-function computeDepartmentStats(metric = AppState.activeStatsMetric || "totalPoints") {
+function computeDepartmentProgression() {
   const activePlayers = AppState.players.filter(p => p.isBanned !== true && isPlayerAccount(p));
+  const playerDeptByUid = new Map();
   const deptMap = new Map();
 
   activePlayers.forEach(p => {
     const dept = normalizeDepartmentCode(p.department);
+    playerDeptByUid.set(p.uid, dept);
     if (!deptMap.has(dept)) {
       deptMap.set(dept, {
         dept,
+        color: getDepartmentColor(dept),
         players: [],
         playerCount: 0,
         totalPoints: 0,
-        avgPoints: 0,
         totalWins: 0,
-        totalLosses: 0,
         totalGames: 0,
         winRate: 0,
-        mvp: null
+        mvp: null,
+        matchWinsInLog: 0,
+        series: []
       });
     }
     const entry = deptMap.get(dept);
@@ -1413,12 +1440,22 @@ function computeDepartmentStats(metric = AppState.activeStatsMetric || "totalPoi
     entry.playerCount += 1;
     entry.totalPoints += Number(p.points) || 0;
     entry.totalWins += Number(p.wins) || 0;
-    entry.totalLosses += Number(p.losses) || 0;
     entry.totalGames += getMatchesPlayed(p);
   });
 
+  const approvedMatches = AppState.matches
+    .filter(m => isApprovedMatchStatus(m.status))
+    .sort((a, b) => toMillis(a.approvedAt || a.createdAt) - toMillis(b.approvedAt || b.createdAt));
+
+  approvedMatches.forEach(m => {
+    const winnerId = getWinnerId(m);
+    const winnerDept = playerDeptByUid.get(winnerId);
+    if (winnerDept && deptMap.has(winnerDept)) {
+      deptMap.get(winnerDept).matchWinsInLog += 1;
+    }
+  });
+
   const departments = Array.from(deptMap.values()).map(entry => {
-    entry.avgPoints = entry.playerCount > 0 ? Math.round(entry.totalPoints / entry.playerCount) : 0;
     entry.winRate = entry.totalGames > 0 ? Math.round((entry.totalWins / entry.totalGames) * 100) : 0;
     const sortedMembers = [...entry.players].sort((a, b) => {
       if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
@@ -1426,87 +1463,270 @@ function computeDepartmentStats(metric = AppState.activeStatsMetric || "totalPoi
       const bPlayed = getMatchesPlayed(b);
       const aRate = aPlayed > 0 ? (a.wins || 0) / aPlayed : 0;
       const bRate = bPlayed > 0 ? (b.wins || 0) / bPlayed : 0;
-      if (bRate !== aRate) return bRate - aRate;
-      return (b.wins || 0) - (a.wins || 0);
+      return bRate - aRate;
     });
     entry.mvp = sortedMembers[0] || null;
     return entry;
   });
 
   departments.sort((a, b) => {
-    const diff = getDeptMetricValue(b, metric) - getDeptMetricValue(a, metric);
-    if (diff !== 0) return diff;
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-    if (b.avgPoints !== a.avgPoints) return b.avgPoints - a.avgPoints;
-    if (b.totalWins !== a.totalWins) return b.totalWins - a.totalWins;
+    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
     return b.playerCount - a.playerCount;
   });
 
-  return departments;
+  // Build chronological cumulative point series per department
+  const runningPts = new Map();
+  departments.forEach(d => {
+    const baseline = d.totalPoints - (d.matchWinsInLog * 20);
+    runningPts.set(d.dept, baseline);
+    d.series = [{ matchIndex: 0, label: "Start", points: baseline }];
+  });
+
+  approvedMatches.forEach((m, idx) => {
+    const winnerId = getWinnerId(m);
+    const winnerDept = playerDeptByUid.get(winnerId);
+    if (winnerDept && runningPts.has(winnerDept)) {
+      runningPts.set(winnerDept, runningPts.get(winnerDept) + 20);
+    }
+    const matchNum = idx + 1;
+    departments.forEach(d => {
+      d.series.push({
+        matchIndex: matchNum,
+        label: `Match #${matchNum}`,
+        points: runningPts.get(d.dept)
+      });
+    });
+  });
+
+  // If no approved matches exist yet, add a second point so lines render cleanly
+  if (approvedMatches.length === 0) {
+    departments.forEach(d => {
+      d.series.push({
+        matchIndex: 1,
+        label: "Current",
+        points: d.totalPoints
+      });
+    });
+  }
+
+  return { departments, totalRankedMatches: approvedMatches.length };
+}
+
+function hideDeptChartTooltip() {
+  const tooltip = document.getElementById("dept-chart-tooltip");
+  if (tooltip) tooltip.classList.add("hidden");
+  document.querySelectorAll(".dept-node-circle.is-selected").forEach(el => {
+    el.classList.remove("is-selected");
+  });
+}
+
+function showDeptChartTooltip(nodeEl) {
+  const tooltip = document.getElementById("dept-chart-tooltip");
+  const stage = document.getElementById("dept-chart-stage");
+  if (!tooltip || !stage || !nodeEl) return;
+
+  const dept = nodeEl.dataset.dept;
+  const color = nodeEl.dataset.color;
+  const matchLabel = nodeEl.dataset.label;
+  const pts = nodeEl.dataset.points;
+
+  document.querySelectorAll(".dept-node-circle.is-selected").forEach(el => {
+    el.classList.remove("is-selected");
+  });
+  nodeEl.classList.add("is-selected");
+
+  tooltip.innerHTML = `
+    <div class="dept-tooltip-head">
+      <span class="dept-legend-dot" style="--dept-color: ${escapeHtml(color)}"></span>
+      <span>${escapeHtml(dept)}</span>
+    </div>
+    <div class="dept-tooltip-meta">${escapeHtml(matchLabel)}</div>
+    <div class="dept-tooltip-pts">${escapeHtml(pts)} pts</div>
+  `;
+
+  const stageRect = stage.getBoundingClientRect();
+  const nodeRect = nodeEl.getBoundingClientRect();
+  const relX = nodeRect.left - stageRect.left + nodeRect.width / 2;
+  const relY = nodeRect.top - stageRect.top;
+
+  const clampedX = Math.max(66, Math.min(stageRect.width - 66, relX));
+  const clampedY = Math.max(54, relY);
+
+  tooltip.style.left = `${clampedX}px`;
+  tooltip.style.top = `${clampedY}px`;
+  tooltip.classList.remove("hidden");
 }
 
 function renderStats() {
   const leadingDeptEl = document.getElementById("stats-leading-dept");
   const verifiedMatchesEl = document.getElementById("stats-verified-matches");
   const activeDeptsEl = document.getElementById("stats-active-depts");
-  const metricLabelEl = document.getElementById("dept-chart-metric-label");
-  const barsContainer = document.getElementById("dept-battle-bars");
+  const legendEl = document.getElementById("dept-legend-pills");
+  const svgWrapEl = document.getElementById("dept-progression-svg-wrap");
   const cardsContainer = document.getElementById("dept-battle-cards");
   const breakdownCountEl = document.getElementById("dept-breakdown-count");
 
-  const metric = AppState.activeStatsMetric || "totalPoints";
-  const metricTitles = {
-    totalPoints: "Ranked by Total Points",
-    avgPoints: "Ranked by Average Points per Player",
-    totalWins: "Ranked by Total Verified Wins"
-  };
+  const { departments, totalRankedMatches } = computeDepartmentProgression();
 
-  if (metricLabelEl) {
-    metricLabelEl.textContent = metricTitles[metric] || metricTitles.totalPoints;
+  if (AppState.highlightedStatsDept && !departments.some(d => d.dept === AppState.highlightedStatsDept)) {
+    AppState.highlightedStatsDept = null;
   }
 
-  const departments = computeDepartmentStats(metric);
-  const verifiedMatchesCount = AppState.matches.filter(m => isApprovedMatchStatus(m.status)).length;
-
   if (leadingDeptEl) leadingDeptEl.textContent = departments.length > 0 ? departments[0].dept : "—";
-  if (verifiedMatchesEl) verifiedMatchesEl.textContent = verifiedMatchesCount;
+  if (verifiedMatchesEl) verifiedMatchesEl.textContent = totalRankedMatches;
   if (activeDeptsEl) activeDeptsEl.textContent = departments.length;
   if (breakdownCountEl) {
     breakdownCountEl.textContent = `${departments.length} department${departments.length === 1 ? "" : "s"}`;
   }
 
-  if (barsContainer) {
+  if (legendEl) {
+    legendEl.innerHTML = departments.map(d => {
+      const isHighlighted = AppState.highlightedStatsDept === d.dept;
+      const isDimmed = AppState.highlightedStatsDept && !isHighlighted;
+      return `
+        <button type="button"
+                class="dept-legend-pill ${isHighlighted ? "is-active" : ""} ${isDimmed ? "is-dimmed" : ""}"
+                data-legend-dept="${escapeHtml(d.dept)}"
+                style="--dept-color: ${d.color}">
+          <span class="dept-legend-dot"></span>
+          <span>${escapeHtml(d.dept)}</span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  hideDeptChartTooltip();
+
+  if (svgWrapEl) {
     if (departments.length === 0) {
-      barsContainer.innerHTML = `
-        <div class="empty-state-card">
-          <div class="empty-icon">📊</div>
-          <h4>No Department Data Yet</h4>
-          <p>Verified student players will appear in Department Battle as soon as they register.</p>
+      svgWrapEl.innerHTML = `
+        <div class="dept-chart-empty">
+          No verified student players yet. Department progression lines will appear automatically once players register.
         </div>
       `;
     } else {
-      const topValue = Math.max(1, getDeptMetricValue(departments[0], metric));
-      barsContainer.innerHTML = departments.map((d, idx) => {
-        const val = getDeptMetricValue(d, metric);
-        const isLeader = idx === 0;
-        const pct = val <= 0 ? 0 : (isLeader ? 100 : Math.max(8, Math.round((val / topValue) * 100)));
+      const W = 640;
+      const H = 270;
+      const padL = 52;
+      const padR = 20;
+      const padT = 18;
+      const padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const allPts = departments.flatMap(d => d.series.map(pt => pt.points));
+      let minVal = Math.min(...allPts);
+      let maxVal = Math.max(...allPts);
+      if (minVal === maxVal) {
+        minVal = Math.max(0, minVal - 40);
+        maxVal = maxVal + 40;
+      } else {
+        const span = maxVal - minVal;
+        minVal = Math.max(0, Math.floor((minVal - span * 0.12) / 10) * 10);
+        maxVal = Math.ceil((maxVal + span * 0.12) / 10) * 10;
+      }
+
+      const stepCount = departments[0].series.length;
+      const maxXIdx = Math.max(1, stepCount - 1);
+
+      // Downsample rendered nodes if there are very many matches so nodes stay clean & tappable
+      const sampleStride = stepCount > 18 ? Math.ceil(stepCount / 16) : 1;
+      const nodeIndices = [];
+      for (let i = 0; i < stepCount; i++) {
+        if (i === 0 || i === stepCount - 1 || i % sampleStride === 0) {
+          nodeIndices.push(i);
+        }
+      }
+
+      // Y-axis grid lines & ticks (5 ticks)
+      const yGridSvg = [];
+      for (let i = 0; i <= 4; i++) {
+        const ratio = i / 4;
+        const y = padT + plotH - ratio * plotH;
+        const val = Math.round(minVal + ratio * (maxVal - minVal));
+        yGridSvg.push(`
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94A3B8" font-size="11" font-weight="600">${val}</text>
+        `);
+      }
+
+      // X-axis vertical grid lines & ticks
+      const xTickIndices = stepCount <= 6
+        ? Array.from({ length: stepCount }, (_, i) => i)
+        : Array.from(new Set([0, Math.round(maxXIdx * 0.25), Math.round(maxXIdx * 0.5), Math.round(maxXIdx * 0.75), maxXIdx]));
+
+      const xGridSvg = xTickIndices.map(idx => {
+        const x = padL + (idx / maxXIdx) * plotW;
+        const label = totalRankedMatches === 0
+          ? (idx === 0 ? "Start" : "Now")
+          : (idx === 0 ? "Start" : `M${idx}`);
         return `
-          <div class="dept-bar-row ${isLeader ? "is-leader" : ""}">
-            <div class="dept-bar-meta">
-              <div class="dept-bar-label-wrap">
-                <span class="dept-rank-pill">#${idx + 1}</span>
-                ${isLeader ? `<span class="dept-crown-badge" aria-label="Leading department">👑</span>` : ""}
-                <span class="dept-bar-name">${escapeHtml(d.dept)}</span>
-                <span class="dept-bar-players-inline">(${d.playerCount} ${d.playerCount === 1 ? "player" : "players"})</span>
-              </div>
-              <span class="dept-bar-value">${escapeHtml(formatDeptMetricValue(val, metric))}</span>
-            </div>
-            <div class="dept-bar-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
-              <div class="dept-bar-fill" style="width: ${pct}%"></div>
-            </div>
-          </div>
+          <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.1)" />
+          <text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#94A3B8" font-size="11" font-weight="600">${label}</text>
+        `;
+      });
+
+      // Render lines (draw dimmed lines first, highlighted/leader on top)
+      const orderedDepts = [...departments].sort((a, b) => {
+        const aHi = AppState.highlightedStatsDept === a.dept ? 1 : 0;
+        const bHi = AppState.highlightedStatsDept === b.dept ? 1 : 0;
+        return aHi - bHi;
+      });
+
+      const linesSvg = orderedDepts.map(d => {
+        const isDimmed = AppState.highlightedStatsDept && AppState.highlightedStatsDept !== d.dept;
+        const coords = d.series.map((pt, idx) => {
+          const x = padL + (idx / maxXIdx) * plotW;
+          const y = padT + plotH - ((pt.points - minVal) / (maxVal - minVal)) * plotH;
+          return { x, y, pt };
+        });
+
+        const pathD = buildSmoothSvgPath(coords);
+        const nodesSvg = nodeIndices.map(idx => {
+          const c = coords[idx];
+          return `
+            <circle class="dept-node-circle"
+                    cx="${c.x.toFixed(1)}"
+                    cy="${c.y.toFixed(1)}"
+                    r="5"
+                    fill="${d.color}"
+                    stroke="#0F172A"
+                    stroke-width="2"
+                    data-dept="${escapeHtml(d.dept)}"
+                    data-color="${d.color}"
+                    data-label="${escapeHtml(c.pt.label)}"
+                    data-points="${c.pt.points}" />
+          `;
+        }).join("");
+
+        return `
+          <g class="dept-line-group ${isDimmed ? "is-dimmed" : ""}">
+            <path class="dept-line-path"
+                  d="${pathD}"
+                  stroke="${d.color}"
+                  filter="url(#deptGlow)" />
+            ${nodesSvg}
+          </g>
         `;
       }).join("");
+
+      svgWrapEl.innerHTML = `
+        <svg class="dept-progression-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Department Battle cumulative points progression chart">
+          <defs>
+            <filter id="deptGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          ${yGridSvg.join("")}
+          ${xGridSvg.join("")}
+          ${linesSvg}
+        </svg>
+      `;
     }
   }
 
@@ -1522,6 +1742,7 @@ function renderStats() {
           <div class="dept-mini-card ${isLeader ? "is-leader" : ""}">
             <div class="dept-mini-top">
               <div class="dept-mini-badge-wrap">
+                <span class="dept-color-dot" style="background-color: ${d.color};"></span>
                 <span class="dept-rank-pill">#${idx + 1}</span>
                 <span class="dept-mini-code">${escapeHtml(d.dept)}</span>
                 ${isLeader ? `<span class="dept-mini-leader-tag">👑 Leader</span>` : ""}
@@ -1536,16 +1757,16 @@ function renderStats() {
               </div>
               <div>
                 <span class="dept-mini-stat-val">${d.winRate}%</span>
-                <span class="dept-mini-stat-lbl">Win %</span>
+                <span class="dept-mini-stat-lbl">Win Rate</span>
               </div>
               <div>
-                <span class="dept-mini-stat-val">${d.avgPoints}</span>
-                <span class="dept-mini-stat-lbl">Avg Pts</span>
+                <span class="dept-mini-stat-val">${d.totalWins}</span>
+                <span class="dept-mini-stat-lbl">Wins</span>
               </div>
             </div>
 
             <div class="dept-mini-mvp">
-              <span class="dept-mini-mvp-label">Current MVP</span>
+              <span class="dept-mini-mvp-label">Dept MVP</span>
               <span class="dept-mini-mvp-player">
                 <span class="dept-mini-mvp-name" title="${mvpName}">${mvpName}</span>
                 <span class="dept-mini-mvp-pts">${mvpPts}</span>
@@ -2777,18 +2998,28 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Department Battle metric toggle pills (#tab-stats)
-  const deptMetricToggle = document.getElementById("dept-metric-toggle");
-  if (deptMetricToggle) {
-    deptMetricToggle.addEventListener("click", (e) => {
-      const pill = e.target.closest("[data-dept-metric]");
-      if (!pill || !pill.dataset.deptMetric) return;
-
-      AppState.activeStatsMetric = pill.dataset.deptMetric;
-      deptMetricToggle.querySelectorAll("[data-dept-metric]").forEach(btn => {
-        btn.classList.toggle("active", btn === pill);
-      });
+  // Department Battle legend pills & node tooltip (#tab-stats)
+  const deptLegendPills = document.getElementById("dept-legend-pills");
+  if (deptLegendPills) {
+    deptLegendPills.addEventListener("click", (e) => {
+      const pill = e.target.closest("[data-legend-dept]");
+      if (!pill || !pill.dataset.legendDept) return;
+      const chosen = pill.dataset.legendDept;
+      AppState.highlightedStatsDept = AppState.highlightedStatsDept === chosen ? null : chosen;
       renderStats();
+    });
+  }
+
+  const deptChartStage = document.getElementById("dept-chart-stage");
+  if (deptChartStage) {
+    deptChartStage.addEventListener("click", (e) => {
+      const node = e.target.closest(".dept-node-circle");
+      if (node) {
+        e.stopPropagation();
+        showDeptChartTooltip(node);
+      } else {
+        hideDeptChartTooltip();
+      }
     });
   }
 

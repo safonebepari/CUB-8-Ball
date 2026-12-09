@@ -663,6 +663,9 @@ async function approveMatch(matchId) {
 
       transaction.update(matchRef, {
         status: "approved",
+        winnerDelta: 20,
+        loserDelta: -15,
+        pointsDelta: 20,
         approvedAt: serverTimestamp(),
         approvedBy: AppState.currentUser.uid
       });
@@ -676,14 +679,17 @@ async function approveMatch(matchId) {
       }
 
       if (loserSnap.exists()) {
+        const lData = loserSnap.data();
+        const currentLoserPts = typeof lData.points === "number" ? lData.points : 1000;
         transaction.update(loserRef, {
+          points: Math.max(0, currentLoserPts - 15),
           losses: increment(1),
           matchesPlayed: increment(1)
         });
       }
     });
 
-    showToast("Match approved! Winner awarded +20 pts.", "success");
+    showToast("Match approved! Win: +20 pts • Loss: -15 pts.", "success");
     return true;
   } catch (err) {
     console.error("Approve match transaction failed:", err);
@@ -889,6 +895,9 @@ async function adminForceApprove(matchId) {
 
       transaction.update(matchRef, {
         status: "approved",
+        winnerDelta: 20,
+        loserDelta: -15,
+        pointsDelta: 20,
         approvedAt: serverTimestamp(),
         approvedBy: AppState.currentUser.uid,
         forceApproved: true,
@@ -904,14 +913,17 @@ async function adminForceApprove(matchId) {
       }
 
       if (loserSnap.exists()) {
+        const lData = loserSnap.data();
+        const currentLoserPts = typeof lData.points === "number" ? lData.points : 1000;
         transaction.update(loserRef, {
+          points: Math.max(0, currentLoserPts - 15),
           losses: increment(1),
           matchesPlayed: increment(1)
         });
       }
     });
 
-    showToast("Match force-approved! +20 pts awarded to winner.", "success");
+    showToast("Match force-approved! Win: +20 pts • Loss: -15 pts.", "success");
     return true;
   } catch (err) {
     console.error("Admin force-approve failed:", err);
@@ -963,13 +975,16 @@ async function executeDeleteAndRevert(matchId) {
         const winnerSnap = await transaction.get(winnerRef);
         const loserSnap = await transaction.get(loserRef);
 
+        const winRevert = typeof data.winnerDelta === "number" ? Math.abs(data.winnerDelta) : 20;
+        const loseRestore = typeof data.loserDelta === "number" ? Math.abs(data.loserDelta) : 15;
+
         if (winnerSnap.exists()) {
           const wData = winnerSnap.data();
           const wPlayed = typeof wData.matchesPlayed === "number"
             ? wData.matchesPlayed
             : (wData.wins || 0) + (wData.losses || 0);
           transaction.update(winnerRef, {
-            points: Math.max(0, (typeof wData.points === "number" ? wData.points : 1000) - 20),
+            points: Math.max(0, (typeof wData.points === "number" ? wData.points : 1000) - winRevert),
             wins: Math.max(0, (wData.wins || 0) - 1),
             matchesPlayed: Math.max(0, wPlayed - 1)
           });
@@ -981,6 +996,7 @@ async function executeDeleteAndRevert(matchId) {
             ? lData.matchesPlayed
             : (lData.wins || 0) + (lData.losses || 0);
           transaction.update(loserRef, {
+            points: (typeof lData.points === "number" ? lData.points : 1000) + loseRestore,
             losses: Math.max(0, (lData.losses || 0) - 1),
             matchesPlayed: Math.max(0, lPlayed - 1)
           });
@@ -1005,7 +1021,7 @@ async function adminDeleteMatchAndRevert(matchId) {
     return false;
   }
 
-  if (!confirm("Delete this match AND revert its stats?\n\nWinner loses -20 pts & -1 win; Loser loses -1 loss.")) {
+  if (!confirm("Delete this match AND revert its stats?\n\nWinner loses -20 pts & -1 win; Loser regains +15 pts & -1 loss.")) {
     return false;
   }
 
@@ -1370,6 +1386,9 @@ function buildDemoSeedDataset() {
       loserId: lose.uid,
       loserName: lose.name,
       status: "approved",
+      winnerDelta: 20,
+      loserDelta: -15,
+      pointsDelta: 20,
       notes: "Demo ranked campus match",
       isDemo: true,
       createdAt: ts,
@@ -1759,7 +1778,9 @@ function computeDepartmentProgression() {
   approvedMatches.forEach((m, idx) => {
     const winnerId = getWinnerId(m);
     const winnerDept = playerDeptByUid.get(winnerId);
-    const ptsDelta = typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20;
+    const ptsDelta = typeof m.winnerDelta === "number" && m.winnerDelta > 0
+      ? m.winnerDelta
+      : (typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20);
     if (winnerDept && runningPts.has(winnerDept)) {
       runningPts.set(winnerDept, runningPts.get(winnerDept) + ptsDelta);
     }
@@ -2525,7 +2546,7 @@ function renderApprovals() {
           : `<strong>${escapeHtml(submitterName)}</strong> reported that <strong>you won</strong> against them!`;
 
         const impactBadge = submitterWon
-          ? `<span class="claim-impact-badge impact-loss">+1 Loss recorded</span>`
+          ? `<span class="claim-impact-badge impact-loss">-15 pts (Loss)</span>`
           : `<span class="claim-impact-badge impact-win">+20 pts for you</span>`;
 
         const topRightBadge = isRejecting
@@ -2614,7 +2635,7 @@ function renderApprovals() {
         let statusText = "Pending Opponent Approval";
         if (isApprovedMatchStatus(st)) {
           statusClass = "status-approved";
-          statusText = "Approved (+20 pts Winner)";
+          statusText = "Approved (+20 / -15)";
         } else if (isRejecting) {
           statusClass = "status-rejecting";
           statusText = `Opponent disputed • Finalizing in ${formatCountdown(match.rejectExpiresAt)}`;
@@ -2800,7 +2821,7 @@ function renderProfile() {
           const didIWin = getWinnerId(m) === u.uid;
           outcomeBadge = didIWin
             ? `<span class="my-match-badge won">Victory (+20 pts)</span>`
-            : `<span class="my-match-badge lost">Defeat</span>`;
+            : `<span class="my-match-badge lost">Defeat (-15 pts)</span>`;
         }
 
         return `
@@ -2942,7 +2963,7 @@ function renderAdminPanel() {
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                <span>Force Approve (+20 pts)</span>
+                <span>Force Approve (+20 / -15)</span>
               </button>
               <button type="button" class="btn-reject" onclick="adminDeleteMatch('${match.id}')">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
@@ -2988,7 +3009,7 @@ function renderAdminPanel() {
                 <div class="lb-sub">${escapeHtml(match.notes || "Campus match")} • ${timeAgo}</div>
               </div>
               <span class="status-badge-pill ${isApproved ? "status-approved" : "status-rejected"}">
-                ${isApproved ? "Approved (+20)" : "Rejected"}
+                ${isApproved ? "Approved (+20 / -15)" : "Rejected"}
               </span>
             </div>
 
@@ -3251,8 +3272,11 @@ function computePlayerRatingHistory(player) {
     const oppUid = isWin ? getLoserId(m) : getWinnerId(m);
     const oppPlayer = getPlayerById(oppUid);
     const opponentName = oppPlayer?.name || (isWin ? m.loserName : m.winnerName) || "Opponent";
-    const ptsDelta = typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20;
-    const delta = isWin ? ptsDelta : 0;
+    const winDelta = typeof m.winnerDelta === "number" && m.winnerDelta > 0
+      ? m.winnerDelta
+      : (typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20);
+    const loseDelta = typeof m.loserDelta === "number" && m.loserDelta < 0 ? m.loserDelta : -15;
+    const delta = isWin ? winDelta : loseDelta;
     const dateObj = toDateObj(m.approvedAt || m.createdAt);
     return {
       matchId: m.id,
@@ -3292,7 +3316,7 @@ function computePlayerRatingHistory(player) {
       // Smoothly incorporate any pre-existing rating offset across match milestones
       const stepShare = Math.round(((idx + 1) / matchEvents.length) * unloggedOffset) -
         Math.round((idx / matchEvents.length) * unloggedOffset);
-      running += ev.delta + stepShare;
+      running = Math.max(0, running + ev.delta + stepShare);
       series.push({
         rating: idx === matchEvents.length - 1 ? currentRating : running,
         delta: ev.delta,
@@ -3483,7 +3507,7 @@ function openPublicPlayerProfile(uid) {
               <div class="ra-match-date">${escapeHtml(m.dateStr)} • ${escapeHtml(m.notes)}</div>
             </div>
           </div>
-          <span class="ra-match-delta ${m.isWin ? "win" : "loss"}">${m.isWin ? `+${m.delta} pts` : "0 pts"}</span>
+          <span class="ra-match-delta ${m.isWin ? "win" : "loss"}">${m.isWin ? `+${m.delta} pts` : `${m.delta} pts`}</span>
         </div>
       `).join("");
     }
@@ -3652,7 +3676,7 @@ function renderRatingAnalyticsModal() {
     const nodesSvg = coords.map(c => {
       const dTxt = c.pt.isWin === true
         ? `+${c.pt.delta} pts (Win)`
-        : (c.pt.isWin === false ? "0 pts (Loss)" : "Baseline");
+        : (c.pt.isWin === false ? `${c.pt.delta} pts (Loss)` : "Baseline");
       return `
         <circle class="ra-node-circle"
                 cx="${c.x.toFixed(1)}"
@@ -3710,7 +3734,7 @@ function renderRatingAnalyticsModal() {
               <div class="ra-match-date">${escapeHtml(m.dateStr)} • ${escapeHtml(m.notes)}</div>
             </div>
           </div>
-          <span class="ra-match-delta ${m.isWin ? "win" : "loss"}">${m.isWin ? `+${m.delta} pts` : "0 pts"}</span>
+          <span class="ra-match-delta ${m.isWin ? "win" : "loss"}">${m.isWin ? `+${m.delta} pts` : `${m.delta} pts`}</span>
         </div>
       `).join("");
     }

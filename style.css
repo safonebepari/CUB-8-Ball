@@ -2671,15 +2671,32 @@ input:-webkit-autofill:focus {
 }
 
 .dept-progression-card {
-  background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAF9F6 100%);
+  border: 1.5px solid rgba(158, 27, 52, 0.16);
   border-radius: var(--radius-lg);
   padding: 1.15rem 1.1rem 1rem;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
-  color: #f8fafc;
+  box-shadow: 0 8px 24px rgba(158, 27, 52, 0.06);
+  color: #0F172A;
+}
+
+.dept-prog-maple-watermark {
+  position: absolute;
+  right: -10px;
+  top: 54%;
+  transform: translateY(-50%);
+  width: 195px;
+  height: auto;
+  fill: #9E1B34;
+  opacity: 0.055;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .dept-prog-header {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -2692,7 +2709,7 @@ input:-webkit-autofill:focus {
   margin: 0;
   font-size: 1.02rem;
   font-weight: 800;
-  color: #ffffff;
+  color: #0F172A;
   letter-spacing: 0.2px;
 }
 
@@ -2700,21 +2717,23 @@ input:-webkit-autofill:focus {
   display: block;
   margin-top: 0.14rem;
   font-size: 0.74rem;
-  color: #94a3b8;
+  color: #64748B;
   font-weight: 500;
 }
 
 .dept-prog-hint {
   font-size: 0.68rem;
-  font-weight: 600;
-  color: #cbd5e1;
-  background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 700;
+  color: #9E1B34;
+  background: rgba(158, 27, 52, 0.08);
+  border: 1px solid rgba(158, 27, 52, 0.18);
   border-radius: var(--radius-full);
-  padding: 0.22rem 0.6rem;
+  padding: 0.24rem 0.65rem;
 }
 
 .dept-legend-pills {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
@@ -2725,16 +2744,17 @@ input:-webkit-autofill:focus {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background-color: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  color: #e2e8f0;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #334155;
   border-radius: var(--radius-full);
   padding: 0.3rem 0.68rem;
   font-family: inherit;
   font-size: 0.73rem;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, border-color 0.18s ease, background-color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
 }
 
 .dept-legend-pill:hover {
@@ -2743,27 +2763,27 @@ input:-webkit-autofill:focus {
 }
 
 .dept-legend-pill.is-active {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: #FAF9F6;
   border-color: var(--dept-color, #9E1B34);
-  box-shadow: 0 0 0 1px var(--dept-color, #9E1B34);
-  color: #ffffff;
+  box-shadow: 0 0 0 1.5px var(--dept-color, #9E1B34);
+  color: #0F172A;
 }
 
 .dept-legend-pill.is-dimmed {
-  opacity: 0.42;
+  opacity: 0.45;
 }
 
 .dept-legend-dot {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background-color: var(--dept-color, #FB923C);
-  box-shadow: 0 0 8px var(--dept-color, #FB923C);
+  background-color: var(--dept-color, #EA580C);
   flex-shrink: 0;
 }
 
 .dept-chart-stage {
   position: relative;
+  z-index: 1;
   width: 100%;
 }
 
@@ -2801,20 +2821,20 @@ input:-webkit-autofill:focus {
 
 .dept-node-circle:hover,
 .dept-node-circle.is-selected {
-  r: 7;
-  stroke-width: 2.5;
+  r: 7.5;
+  stroke-width: 2.6;
 }
 
 .dept-chart-tooltip {
   position: absolute;
   z-index: 10;
   pointer-events: none;
-  background-color: rgba(15, 23, 42, 0.96);
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  background-color: #FFFFFF;
+  border: 1.5px solid rgba(158, 27, 52, 0.22);
   border-radius: 10px;
   padding: 0.45rem 0.68rem;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-  color: #f8fafc;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  color: #0F172A;
   font-size: 0.74rem;
   line-height: 1.35;
   min-width: 120px;
@@ -2827,18 +2847,18 @@ input:-webkit-autofill:focus {
   align-items: center;
   gap: 0.38rem;
   font-weight: 800;
-  color: #ffffff;
+  color: #0F172A;
   margin-bottom: 0.14rem;
 }
 
 .dept-tooltip-meta {
-  color: #94a3b8;
+  color: #64748B;
   font-size: 0.69rem;
   font-weight: 600;
 }
 
 .dept-tooltip-pts {
-  color: #ffffff;
+  color: #9E1B34;
   font-weight: 800;
   font-size: 0.82rem;
   margin-top: 0.12rem;
@@ -2847,7 +2867,7 @@ input:-webkit-autofill:focus {
 .dept-chart-empty {
   text-align: center;
   padding: 2rem 1rem;
-  color: #94a3b8;
+  color: #64748B;
   font-size: 0.85rem;
 }
 

@@ -1357,7 +1357,7 @@ function buildDemoSeedDataset() {
 
     return {
       id: `demo_match_${num}`,
-      submitterId: sub.uid,
+      submittedBy: sub.uid,
       submitterName: sub.name,
       submitterStudentId: sub.studentId,
       opponentId: opp.uid,
@@ -1392,7 +1392,7 @@ async function adminSeedDemoData() {
   try {
     if (seedBtn) {
       seedBtn.disabled = true;
-      seedBtn.textContent = "Seeding Demo Data...";
+      seedBtn.textContent = "Seeding 22 players...";
     }
     if (delBtn) delBtn.disabled = true;
 
@@ -1409,11 +1409,14 @@ async function adminSeedDemoData() {
     });
 
     await batch.commit();
+    renderApp();
     showToast(`Seeded ${demoPlayers.length} demo players across 5 depts and ${demoMatches.length} verified matches!`, "success");
     return true;
   } catch (err) {
     console.error("Demo seed failed:", err);
-    showToast("Failed to seed demo data.", "error");
+    const errMsg = err?.message || String(err);
+    showToast(`Failed to seed demo data: ${errMsg}`, "error");
+    alert(`Failed to seed demo data:\n\n${errMsg}`);
     return false;
   } finally {
     if (seedBtn) {
@@ -1475,11 +1478,14 @@ async function adminDeleteDemoData() {
       await batch.commit();
     }
 
+    renderApp();
     showToast(`Deleted ${demoRefs.length} demo records cleanly. Real accounts & matches untouched.`, "success");
     return true;
   } catch (err) {
     console.error("Demo delete failed:", err);
-    showToast("Failed to delete demo data.", "error");
+    const errMsg = err?.message || String(err);
+    showToast(`Failed to delete demo data: ${errMsg}`, "error");
+    alert(`Failed to delete demo data:\n\n${errMsg}`);
     return false;
   } finally {
     if (delBtn) {
@@ -1595,15 +1601,15 @@ function matchesDepartment(player, deptFilter) {
 }
 
 const DEPT_COLORS = {
-  CSE: "#38BDF8",
-  BBA: "#F43F5E",
-  EEE: "#FBBF24",
-  ENG: "#34D399",
-  LLB: "#A78BFA"
+  CSE: "#0284C7",
+  BBA: "#9E1B34",
+  EEE: "#D97706",
+  ENG: "#059669",
+  LLB: "#7C3AED"
 };
 
 function getDepartmentColor(deptCode) {
-  return DEPT_COLORS[deptCode] || "#FB923C";
+  return DEPT_COLORS[deptCode] || "#EA580C";
 }
 
 function normalizeDepartmentCode(rawDept) {
@@ -1875,8 +1881,8 @@ function renderStats() {
         const y = padT + plotH - ratio * plotH;
         const val = Math.round(minVal + ratio * (maxVal - minVal));
         yGridSvg.push(`
-          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
-          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94A3B8" font-size="11" font-weight="600">${val}</text>
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(158, 27, 52, 0.09)" stroke-dasharray="4 4"/>
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#475569" font-size="11" font-weight="600">${val}</text>
         `);
       }
 
@@ -1891,8 +1897,8 @@ function renderStats() {
           ? (idx === 0 ? "Start" : "Now")
           : (idx === 0 ? "Start" : `M${idx}`);
         return `
-          <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.1)" />
-          <text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#94A3B8" font-size="11" font-weight="600">${label}</text>
+          <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(158, 27, 52, 0.09)" />
+          <text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#475569" font-size="11" font-weight="600">${label}</text>
         `;
       });
 
@@ -1918,10 +1924,10 @@ function renderStats() {
             <circle class="dept-node-circle"
                     cx="${c.x.toFixed(1)}"
                     cy="${c.y.toFixed(1)}"
-                    r="5"
+                    r="5.5"
                     fill="${d.color}"
-                    stroke="#0F172A"
-                    stroke-width="2"
+                    stroke="#FFFFFF"
+                    stroke-width="2.2"
                     data-dept="${escapeHtml(d.dept)}"
                     data-color="${d.color}"
                     data-label="${escapeHtml(c.pt.label)}"
@@ -1933,8 +1939,7 @@ function renderStats() {
           <g class="dept-line-group ${isDimmed ? "is-dimmed" : ""}">
             <path class="dept-line-path"
                   d="${pathD}"
-                  stroke="${d.color}"
-                  filter="url(#deptGlow)" />
+                  stroke="${d.color}" />
             ${nodesSvg}
           </g>
         `;
@@ -1942,15 +1947,6 @@ function renderStats() {
 
       svgWrapEl.innerHTML = `
         <svg class="dept-progression-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Department Battle cumulative points progression chart">
-          <defs>
-            <filter id="deptGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="2.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
           ${yGridSvg.join("")}
           ${xGridSvg.join("")}
           ${linesSvg}

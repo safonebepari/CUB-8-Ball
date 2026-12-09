@@ -1323,28 +1323,28 @@ function buildDemoSeedDataset() {
 
   const byUid = Object.fromEntries(demoPlayers.map(p => [p.uid, p]));
 
-  // 20 chronological verified matches spanning the past 14 days
+  // 20 chronological verified matches spanning the past 14 days with lead changes & overtakes
   const matchPairs = [
-    ["demo_cse_1", "demo_bba_2", "demo_cse_1"],
-    ["demo_bba_1", "demo_eee_2", "demo_bba_1"],
-    ["demo_eee_1", "demo_eng_2", "demo_eee_1"],
-    ["demo_llb_1", "demo_cse_4", "demo_llb_1"],
-    ["demo_eng_1", "demo_bba_4", "demo_eng_1"],
-    ["demo_cse_2", "demo_llb_3", "demo_cse_2"],
-    ["demo_bba_2", "demo_eng_3", "demo_bba_2"],
-    ["demo_cse_1", "demo_eee_1", "demo_cse_1"],
-    ["demo_llb_2", "demo_bba_5", "demo_llb_2"],
-    ["demo_bba_1", "demo_cse_3", "demo_bba_1"],
-    ["demo_eee_1", "demo_llb_4", "demo_eee_1"],
-    ["demo_eng_2", "demo_cse_5", "demo_eng_2"],
-    ["demo_cse_3", "demo_bba_3", "demo_cse_3"],
-    ["demo_bba_3", "demo_eee_4", "demo_bba_3"],
-    ["demo_eee_2", "demo_eng_4", "demo_eee_2"],
-    ["demo_llb_1", "demo_eng_1", "demo_llb_1"],
-    ["demo_cse_1", "demo_bba_1", "demo_cse_1"],
-    ["demo_bba_1", "demo_llb_2", "demo_bba_1"],
-    ["demo_eng_1", "demo_eee_3", "demo_eng_1"],
-    ["demo_cse_2", "demo_eee_2", "demo_cse_2"]
+    ["demo_bba_1", "demo_cse_4", "demo_bba_1"], // M1: BBA 20
+    ["demo_eee_1", "demo_eng_3", "demo_eee_1"], // M2: EEE 20
+    ["demo_bba_2", "demo_llb_4", "demo_bba_2"], // M3: BBA 40
+    ["demo_cse_1", "demo_eee_3", "demo_cse_1"], // M4: CSE 20
+    ["demo_llb_1", "demo_bba_5", "demo_llb_1"], // M5: LLB 20
+    ["demo_eee_2", "demo_cse_5", "demo_eee_2"], // M6: EEE 40
+    ["demo_cse_2", "demo_eng_4", "demo_cse_2"], // M7: CSE 40
+    ["demo_eng_1", "demo_llb_3", "demo_eng_1"], // M8: ENG 20
+    ["demo_llb_2", "demo_eee_4", "demo_llb_2"], // M9: LLB 40
+    ["demo_bba_1", "demo_cse_3", "demo_bba_1"], // M10: BBA 60
+    ["demo_cse_1", "demo_llb_2", "demo_cse_1"], // M11: CSE 60
+    ["demo_llb_1", "demo_eng_2", "demo_llb_1"], // M12: LLB 60
+    ["demo_bba_3", "demo_eee_2", "demo_bba_3"], // M13: BBA 80
+    ["demo_eee_1", "demo_bba_4", "demo_eee_1"], // M14: EEE 60
+    ["demo_cse_3", "demo_eng_3", "demo_cse_3"], // M15: CSE 80
+    ["demo_eng_2", "demo_cse_4", "demo_eng_2"], // M16: ENG 40
+    ["demo_cse_1", "demo_bba_2", "demo_cse_1"], // M17: CSE 100 (overtakes BBA)
+    ["demo_bba_1", "demo_eee_1", "demo_bba_1"], // M18: BBA 100 (ties CSE)
+    ["demo_llb_1", "demo_eee_3", "demo_llb_1"], // M19: LLB 80 (overtakes EEE)
+    ["demo_cse_2", "demo_bba_1", "demo_cse_2"]  // M20: CSE 120 (takes #1)
   ];
 
   const adminUid = AppState.currentUser?.uid || "demo_admin";
@@ -1671,9 +1671,15 @@ function buildSmoothSvgPath(points) {
     const p3 = points[Math.min(points.length - 1, i + 2)];
 
     const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const rawCp1y = p1.y + (p2.y - p0.y) / 6;
     const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    const rawCp2y = p2.y - (p3.y - p1.y) / 6;
+
+    // Clamp control point Y within segment bounds so curves stay monotone and never dip below 0
+    const segMinY = Math.min(p1.y, p2.y);
+    const segMaxY = Math.max(p1.y, p2.y);
+    const cp1y = Math.max(segMinY, Math.min(segMaxY, rawCp1y));
+    const cp2y = Math.max(segMinY, Math.min(segMaxY, rawCp2y));
 
     d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
   }
@@ -1743,19 +1749,19 @@ function computeDepartmentProgression() {
     return b.playerCount - a.playerCount;
   });
 
-  // Build chronological cumulative point series per department
+  // Build chronological cumulative battle points earned from 0 per department
   const runningPts = new Map();
   departments.forEach(d => {
-    const baseline = d.totalPoints - (d.matchWinsInLog * 20);
-    runningPts.set(d.dept, baseline);
-    d.series = [{ matchIndex: 0, label: "Start", points: baseline }];
+    runningPts.set(d.dept, 0);
+    d.series = [{ matchIndex: 0, label: "Start", points: 0 }];
   });
 
   approvedMatches.forEach((m, idx) => {
     const winnerId = getWinnerId(m);
     const winnerDept = playerDeptByUid.get(winnerId);
+    const ptsDelta = typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20;
     if (winnerDept && runningPts.has(winnerDept)) {
-      runningPts.set(winnerDept, runningPts.get(winnerDept) + 20);
+      runningPts.set(winnerDept, runningPts.get(winnerDept) + ptsDelta);
     }
     const matchNum = idx + 1;
     departments.forEach(d => {
@@ -1767,13 +1773,17 @@ function computeDepartmentProgression() {
     });
   });
 
-  // If no approved matches exist yet, add a second point so lines render cleanly
+  departments.forEach(d => {
+    d.battlePoints = runningPts.get(d.dept) || 0;
+  });
+
+  // If no approved matches exist yet, add a second point at 0 so lines render cleanly
   if (approvedMatches.length === 0) {
     departments.forEach(d => {
       d.series.push({
         matchIndex: 1,
-        label: "Current",
-        points: d.totalPoints
+        label: "Now",
+        points: 0
       });
     });
   }
@@ -1884,16 +1894,12 @@ function renderStats() {
       const plotH = H - padT - padB;
 
       const allPts = departments.flatMap(d => d.series.map(pt => pt.points));
-      let minVal = Math.min(...allPts);
-      let maxVal = Math.max(...allPts);
-      if (minVal === maxVal) {
-        minVal = Math.max(0, minVal - 40);
-        maxVal = maxVal + 40;
-      } else {
-        const span = maxVal - minVal;
-        minVal = Math.max(0, Math.floor((minVal - span * 0.12) / 10) * 10);
-        maxVal = Math.ceil((maxVal + span * 0.12) / 10) * 10;
-      }
+      const minVal = 0;
+      const rawMax = Math.max(0, ...allPts);
+      const roundStep = rawMax <= 160 ? 25 : 50;
+      const maxVal = rawMax > 0
+        ? Math.max(roundStep * 2, Math.ceil((rawMax / 0.8) / roundStep) * roundStep)
+        : 100;
 
       const stepCount = departments[0].series.length;
       const maxXIdx = Math.max(1, stepCount - 1);

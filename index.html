@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -598,25 +598,67 @@
 
       <!-- ================= TAB 2: STATS & ANALYTICS ================= -->
       <section id="view-stats" class="view-section">
-        <div class="view-header-card">
-          <div class="header-icon-circle">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="20" x2="18" y2="10"/>
-              <line x1="12" y1="20" x2="12" y2="4"/>
-              <line x1="6" y1="20" x2="6" y2="14"/>
-            </svg>
-          </div>
-          <div class="view-header-info">
-            <h2 class="view-title">Campus Stats</h2>
-            <p class="view-subtitle">Department Battle &amp; player performance analytics.</p>
-          </div>
-        </div>
-
         <div id="tab-stats" class="stats-container">
-          <div class="empty-state-card">
-            <div class="empty-icon">📊</div>
-            <h4>Department Battle</h4>
-            <p>Campus-wide department standings and match analytics will appear here.</p>
+          <!-- Department Battle Hero Banner -->
+          <div class="league-hero-card dept-battle-hero">
+            <div class="hero-bg-felt"></div>
+            <svg class="hero-maple-watermark hero-maple-watermark-left" viewBox="0 0 100 125" aria-hidden="true">
+              <path fill-rule="evenodd" d="M100 4 L87 23 L74 18 L82 46 L60 32 L64 42 L14 41 L24 54 L18 64 L52 74 L45 86 L94 79 L94 122 L100 122 Z M95 66 C92 52 92 38 96 26 C98 38 98 52 95 66 Z M91 68 C81 60 75 52 72 44 C79 49 86 58 91 68 Z M88 71 C74 65 61 57 48 48 C63 52 76 60 88 71 Z M86 74 C70 72 54 67 38 60 C55 62 71 67 86 74 Z M87 77 C75 78 64 78 54 78 C65 75 76 75 87 77 Z"/>
+            </svg>
+            <svg class="hero-maple-watermark" viewBox="0 0 100 125" aria-hidden="true">
+              <path fill-rule="evenodd" d="M100 4 L87 23 L74 18 L82 46 L60 32 L64 42 L14 41 L24 54 L18 64 L52 74 L45 86 L94 79 L94 122 L100 122 Z M95 66 C92 52 92 38 96 26 C98 38 98 52 95 66 Z M91 68 C81 60 75 52 72 44 C79 49 86 58 91 68 Z M88 71 C74 65 61 57 48 48 C63 52 76 60 88 71 Z M86 74 C70 72 54 67 38 60 C55 62 71 67 86 74 Z M87 77 C75 78 64 78 54 78 C65 75 76 75 87 77 Z"/>
+            </svg>
+            <div class="hero-content">
+              <div class="hero-badge">
+                <span class="pulse-dot"></span> Live Campus Analytics
+              </div>
+              <h2 class="hero-title">Department Battle</h2>
+              <p class="hero-desc">Live Inter-Department Pool Standings at CUB</p>
+
+              <div class="hero-quick-stats">
+                <div class="stat-box">
+                  <span class="stat-num text-gold" id="stats-leading-dept">—</span>
+                  <span class="stat-lbl">Leading Dept</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-num" id="stats-verified-matches">0</span>
+                  <span class="stat-lbl">Verified Matches</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-num" id="stats-active-depts">0</span>
+                  <span class="stat-lbl">Active Depts</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Horizontal Bar Chart Card -->
+          <div class="dept-battle-chart-card">
+            <div class="dept-chart-header">
+              <div class="dept-chart-title-wrap">
+                <h3 class="dept-chart-title">Department Standings</h3>
+                <span class="dept-chart-sub" id="dept-chart-metric-label">Ranked by Total Points</span>
+              </div>
+              <div class="dept-metric-toggle" id="dept-metric-toggle" role="group" aria-label="Department comparison metric">
+                <button type="button" class="dept-metric-pill active" data-dept-metric="totalPoints">Total Points</button>
+                <button type="button" class="dept-metric-pill" data-dept-metric="avgPoints">Avg Points</button>
+                <button type="button" class="dept-metric-pill" data-dept-metric="totalWins">Total Wins</button>
+              </div>
+            </div>
+
+            <div class="dept-battle-bars" id="dept-battle-bars">
+              <!-- Injected dynamically via JS -->
+            </div>
+          </div>
+
+          <!-- Department Breakdown Mini-Cards -->
+          <div class="section-heading-row" style="margin-top: 1.4rem;">
+            <h3 class="section-heading">Department Breakdown</h3>
+            <span class="sub-counter" id="dept-breakdown-count">0 departments</span>
+          </div>
+
+          <div class="dept-mini-grid" id="dept-battle-cards">
+            <!-- Injected dynamically via JS -->
           </div>
         </div>
       </section>
@@ -885,6 +927,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- App Logic (ES Module with Firebase v13.4.0) -->
-  <script type="module" src="app.js?v=10"></script>
+  <script type="module" src="app.js?v=11"></script>
 </body>
 </html>

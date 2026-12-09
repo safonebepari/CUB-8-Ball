@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -151,6 +151,14 @@
           </svg>
           <span>Leaderboard</span>
         </button>
+        <button class="nav-btn" data-tab="stats" id="pc-tab-stats">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          <span>Stats</span>
+        </button>
         <button class="nav-btn" data-tab="submit-match" id="pc-tab-submit">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10"/>
@@ -199,7 +207,7 @@
           <span class="login-label-full">Sign In with Google</span>
         </button>
 
-        <div id="user-header-pill" class="user-pill hidden" title="Account Settings">
+        <div id="user-header-pill" class="user-pill hidden" role="button" tabindex="0" title="View Profile">
           <div class="user-avatar-small" id="header-user-avatar">?</div>
           <div class="user-meta-small">
             <span class="user-name-small" id="header-user-name">User</span>
@@ -556,6 +564,27 @@
           </div>
         </div>
 
+        <!-- Admin Panel Trigger Card (Visible only to authorized admin roles) -->
+        <div class="profile-admin-card hidden" id="profile-admin-card">
+          <div class="profile-admin-left">
+            <div class="profile-admin-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </div>
+            <div class="profile-admin-text">
+              <h4>Admin Panel</h4>
+              <p>Manage matches, player points &amp; season controls</p>
+            </div>
+          </div>
+          <button type="button" class="btn-profile-admin" id="btn-profile-open-admin">
+            <span>Open</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+        </div>
+
         <!-- Personal Match History -->
         <div class="section-heading-row" style="margin-top: 1.5rem;">
           <h3 class="section-heading">My Match History</h3>
@@ -564,6 +593,31 @@
 
         <div class="my-history-list" id="prof-history-container">
           <!-- Injected via JS -->
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: STATS & ANALYTICS ================= -->
+      <section id="view-stats" class="view-section">
+        <div class="view-header-card">
+          <div class="header-icon-circle">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+          </div>
+          <div class="view-header-info">
+            <h2 class="view-title">Campus Stats</h2>
+            <p class="view-subtitle">Department Battle &amp; player performance analytics.</p>
+          </div>
+        </div>
+
+        <div id="tab-stats" class="stats-container">
+          <div class="empty-state-card">
+            <div class="empty-icon">📊</div>
+            <h4>Department Battle</h4>
+            <p>Campus-wide department standings and match analytics will appear here.</p>
+          </div>
         </div>
       </section>
 
@@ -651,7 +705,7 @@
 
     </main>
 
-    <!-- Fixed Mobile Bottom Navigation Bar -->
+    <!-- Fixed Mobile Bottom Navigation Bar (Symmetrical 5-Tab Layout) -->
     <nav class="mobile-bottom-nav" id="mobile-nav">
       <button class="m-nav-item active" data-tab="leaderboard" id="m-tab-leaderboard">
         <div class="m-icon-wrap">
@@ -664,6 +718,17 @@
           </svg>
         </div>
         <span class="m-label">Ranks</span>
+      </button>
+
+      <button class="m-nav-item" data-tab="stats" id="m-tab-stats">
+        <div class="m-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+        </div>
+        <span class="m-label">Stats</span>
       </button>
 
       <button class="m-nav-item" data-tab="submit-match" id="m-tab-submit">
@@ -695,15 +760,6 @@
           </svg>
         </div>
         <span class="m-label">Profile</span>
-      </button>
-
-      <button class="m-nav-item m-nav-admin hidden" data-tab="admin" id="m-tab-admin">
-        <div class="m-icon-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          </svg>
-        </div>
-        <span class="m-label">Admin</span>
       </button>
     </nav>
 
@@ -829,6 +885,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- App Logic (ES Module with Firebase v13.4.0) -->
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=10"></script>
 </body>
 </html>

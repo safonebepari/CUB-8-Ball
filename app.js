@@ -1309,25 +1309,19 @@ function renderAdminVisibility() {
   const facultyMode = isFacultyAdmin();
 
   const pcTab = document.getElementById("pc-tab-admin");
-  const mobileTab = document.getElementById("m-tab-admin");
+  const profileAdminCard = document.getElementById("profile-admin-card");
   const pcSubmit = document.getElementById("pc-tab-submit");
-  const mSubmit = document.getElementById("m-tab-submit");
   const pcApprovals = document.getElementById("pc-tab-approvals");
-  const mApprovals = document.getElementById("m-tab-approvals");
 
   if (pcTab) pcTab.classList.toggle("hidden", !adminAllowed);
-  if (mobileTab) mobileTab.classList.toggle("hidden", !adminAllowed);
+  if (profileAdminCard) profileAdminCard.classList.toggle("hidden", !adminAllowed);
 
-  // Keep Faculty Proctor interface focused on Leaderboard, Profile, and Admin
+  // Keep desktop Faculty Proctor nav focused while preserving symmetrical 5-tab mobile bottom bar
   if (pcSubmit) pcSubmit.classList.toggle("hidden", facultyMode);
-  if (mSubmit) mSubmit.classList.toggle("hidden", facultyMode);
   if (pcApprovals) pcApprovals.classList.toggle("hidden", facultyMode);
-  if (mApprovals) mApprovals.classList.toggle("hidden", facultyMode);
 
   if (!adminAllowed && AppState.activeTab === "admin") {
     switchTab("leaderboard");
-  } else if (facultyMode && (AppState.activeTab === "submit-match" || AppState.activeTab === "approvals")) {
-    switchTab("admin");
   }
 }
 
@@ -1935,6 +1929,8 @@ function renderProfile() {
   const pHistoryContainer = document.getElementById("prof-history-container");
   const pHistoryCount = document.getElementById("prof-history-count");
   const logoutBtn = document.getElementById("btn-profile-logout");
+  const profileAdminCard = document.getElementById("profile-admin-card");
+  if (profileAdminCard) profileAdminCard.classList.toggle("hidden", !isAnyAdmin());
 
   if (!AppState.currentUser) {
     if (pAvatar) pAvatar.textContent = "🎱";
@@ -2541,6 +2537,31 @@ document.addEventListener("DOMContentLoaded", () => {
       switchTab(el.dataset.tab);
     });
   });
+
+  // Top-right Header Profile Pill shortcut
+  const userHeaderPill = document.getElementById("user-header-pill");
+  if (userHeaderPill) {
+    userHeaderPill.addEventListener("click", () => switchTab("profile"));
+    userHeaderPill.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        switchTab("profile");
+      }
+    });
+  }
+
+  // Profile Admin Panel trigger
+  const profileAdminCard = document.getElementById("profile-admin-card");
+  const btnProfileOpenAdmin = document.getElementById("btn-profile-open-admin");
+  if (profileAdminCard) {
+    profileAdminCard.addEventListener("click", () => switchTab("admin"));
+  }
+  if (btnProfileOpenAdmin) {
+    btnProfileOpenAdmin.addEventListener("click", (e) => {
+      e.stopPropagation();
+      switchTab("admin");
+    });
+  }
 
   // Approvals Sub-Tabs (Inbox vs Sent)
   document.querySelectorAll("[data-approval-view]").forEach(btn => {

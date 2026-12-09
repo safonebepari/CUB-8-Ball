@@ -1777,13 +1777,23 @@ function computeDepartmentProgression() {
 
   approvedMatches.forEach((m, idx) => {
     const winnerId = getWinnerId(m);
+    const loserId = getLoserId(m);
     const winnerDept = playerDeptByUid.get(winnerId);
-    const ptsDelta = typeof m.winnerDelta === "number" && m.winnerDelta > 0
+    const loserDept = playerDeptByUid.get(loserId);
+    const winDelta = typeof m.winnerDelta === "number" && m.winnerDelta > 0
       ? m.winnerDelta
       : (typeof m.pointsDelta === "number" && m.pointsDelta > 0 ? m.pointsDelta : 20);
+    const loseDelta = typeof m.loserDelta === "number" && m.loserDelta < 0
+      ? m.loserDelta
+      : -15;
+
     if (winnerDept && runningPts.has(winnerDept)) {
-      runningPts.set(winnerDept, runningPts.get(winnerDept) + ptsDelta);
+      runningPts.set(winnerDept, runningPts.get(winnerDept) + winDelta);
     }
+    if (loserDept && runningPts.has(loserDept)) {
+      runningPts.set(loserDept, runningPts.get(loserDept) + loseDelta);
+    }
+
     const matchNum = idx + 1;
     departments.forEach(d => {
       d.series.push({
@@ -1871,7 +1881,7 @@ function handleDeptChartScrub(clientX) {
           <span class="dept-legend-dot" style="--dept-color: ${r.color}"></span>
           <span>${escapeHtml(r.dept)}</span>
         </span>
-        <span class="dept-tooltip-row-val">${r.points} pts</span>
+        <span class="dept-tooltip-row-val">${r.points > 0 ? `+${r.points}` : r.points} pts</span>
       </div>
     `).join("")}
   `;
@@ -1974,12 +1984,19 @@ function renderStats() {
       const plotH = H - padT - padB;
 
       const visiblePts = visibleDepts.flatMap(d => d.series.map(pt => pt.points));
-      const minVal = 0;
+      const rawMin = Math.min(0, ...visiblePts);
       const rawMax = Math.max(0, ...visiblePts);
-      const roundStep = rawMax <= 160 ? 25 : 50;
-      const maxVal = rawMax > 0
-        ? Math.max(roundStep * 2, Math.ceil((rawMax / 0.8) / roundStep) * roundStep)
-        : 100;
+      let minVal = 0;
+      let maxVal = 100;
+      if (rawMin !== rawMax) {
+        const span = Math.max(40, rawMax - rawMin);
+        const roundStep = span <= 160 ? 20 : (span <= 320 ? 25 : 50);
+        minVal = rawMin < 0
+          ? Math.floor((rawMin - span * 0.12) / roundStep) * roundStep
+          : 0;
+        maxVal = Math.ceil((rawMax + span * 0.14) / roundStep) * roundStep;
+        if (maxVal === minVal) maxVal = minVal + roundStep;
+      }
 
       const stepCount = visibleDepts[0].series.length;
       const maxXIdx = Math.max(1, stepCount - 1);
@@ -2028,8 +2045,13 @@ function renderStats() {
         </linearGradient>
       `).join("");
 
+      // Optional 0-line reference when chart includes negative dips
+      const zeroLineSvg = minVal < 0 && maxVal > 0
+        ? `<line x1="${padL}" y1="${(padT + plotH - ((0 - minVal) / (maxVal - minVal)) * plotH).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH - ((0 - minVal) / (maxVal - minVal)) * plotH).toFixed(1)}" stroke="rgba(15, 23, 42, 0.22)" stroke-width="1.2" />`
+        : "";
+
       const curvesSvg = visibleDepts.map((d, idx) => {
-        // Use distinct inflection points (Start + each point gain + final point) to eliminate flat horizontal step plateaus
+        // Use distinct inflection points (Start + each win/loss shift + final point) for organic Bezier waves
         const keyPoints = [];
         for (let i = 0; i < d.series.length; i++) {
           const isFirst = i === 0;
@@ -2042,7 +2064,7 @@ function renderStats() {
           }
         }
 
-        const lineD = buildSmoothSvgPath(keyPoints);
+        const lineD = buildRatingBezierPath(keyPoints, padT, padT + plotH);
         const lastPt = keyPoints[keyPoints.length - 1];
         const firstPt = keyPoints[0];
         const areaD = `${lineD} L ${lastPt.x.toFixed(1)} ${baseLineY} L ${firstPt.x.toFixed(1)} ${baseLineY} Z`;
@@ -2060,6 +2082,7 @@ function renderStats() {
           <defs>${defsSvg}</defs>
           ${yGridSvg.join("")}
           ${xGridSvg.join("")}
+          ${zeroLineSvg}
           ${curvesSvg}
           <line id="dept-crosshair-line" class="dept-crosshair-line" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" style="display:none;" />
           <g id="dept-crosshair-dots" style="display:none;"></g>

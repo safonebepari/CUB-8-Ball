@@ -3325,6 +3325,57 @@ function computePlayerRatingHistory(player) {
   };
 }
 
+function buildRatingBezierPath(points, minY = null, maxY = null) {
+  if (!points || points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+
+  const clampY = (y) => {
+    if (minY !== null && maxY !== null) {
+      return Math.max(minY, Math.min(maxY, y));
+    }
+    return y;
+  };
+
+  if (points.length === 2) {
+    const p0 = points[0];
+    const p1 = points[1];
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const wave = Math.abs(dy) < 2 ? 4 : dy * 0.12;
+    const cp1x = p0.x + dx * 0.38;
+    const cp1y = clampY(p0.y + wave);
+    const cp2x = p0.x + dx * 0.62;
+    const cp2y = clampY(p1.y - wave);
+    return `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  const tension = 0.24;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+
+    let cp1x = p1.x + (p2.x - p0.x) * tension;
+    let cp1y = p1.y + (p2.y - p0.y) * tension;
+    let cp2x = p2.x - (p3.x - p1.x) * tension;
+    let cp2y = p2.y - (p3.y - p1.y) * tension;
+
+    // For 3-point series with monotone steps, add subtle graceful S-curve easing
+    if (points.length === 3) {
+      const segDx = p2.x - p1.x;
+      cp1x = p1.x + segDx * 0.4;
+      cp2x = p2.x - segDx * 0.4;
+    }
+
+    cp1y = clampY(cp1y);
+    cp2y = clampY(cp2y);
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 function buildCompactRatingCardHTML(player, gradientId = "sparkCrimsonGrad") {
   const stats = computePlayerRatingHistory(player);
   const delta = stats.netDelta;
@@ -3349,7 +3400,7 @@ function buildCompactRatingCardHTML(player, gradientId = "sparkCrimsonGrad") {
     return { x, y };
   });
 
-  const lineD = buildSmoothSvgPath(coords);
+  const lineD = buildRatingBezierPath(coords, padY, H - padY);
   const areaD = `${lineD} L ${W} ${H} L 0 ${H} Z`;
 
   return `
@@ -3594,7 +3645,7 @@ function renderRatingAnalyticsModal() {
       return `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748B" font-size="10.5" font-weight="600">${escapeHtml(c.pt.dateStr)}</text>`;
     });
 
-    const lineD = buildSmoothSvgPath(coords);
+    const lineD = buildRatingBezierPath(coords, padT, padT + plotH);
     const baseLineY = (padT + plotH).toFixed(1);
     const areaD = `${lineD} L ${coords[coords.length - 1].x.toFixed(1)} ${baseLineY} L ${coords[0].x.toFixed(1)} ${baseLineY} Z`;
 

@@ -3225,8 +3225,8 @@ input:-webkit-autofill:focus {
 }
 
 .rating-3d-card:active .rating-3d-expand-btn {
-  transform: translateY(2px);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 1px 0 #660E1F, 0 2px 5px rgba(158, 27, 52, 0.2);
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 3px rgba(158, 27, 52, 0.1);
 }
 
 .rating-3d-top {
@@ -3312,19 +3312,23 @@ input:-webkit-autofill:focus {
 }
 
 .rating-3d-expand-btn {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: linear-gradient(180deg, #B8223F 0%, #9E1B34 65%, #7E1328 100%);
-  color: #ffffff;
-  border: 1px solid #751124;
-  box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.42), inset 0 -2px 3px rgba(60, 5, 16, 0.45), 0 3px 0 #660E1F, 0 6px 12px rgba(158, 27, 52, 0.28);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7EFF1 100%);
+  color: #9E1B34;
+  border: 1px solid rgba(158, 27, 52, 0.16);
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 0 rgba(158, 27, 52, 0.12), 0 4px 10px rgba(15, 23, 42, 0.05);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   pointer-events: none;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rating-3d-expand-btn svg {
+  stroke-width: 2;
 }
 
 .rating-3d-sparkline-wrap {

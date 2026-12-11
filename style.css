@@ -3741,6 +3741,31 @@ input:-webkit-autofill:focus {
   box-shadow: 0 2px 6px rgba(158, 27, 52, 0.26);
 }
 
+/* Subtle Offline Status Pill */
+.offline-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0.5rem auto 0 auto;
+  padding: 0.32rem 0.85rem;
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  border-radius: var(--radius-full);
+  font-size: 0.74rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(154, 52, 18, 0.08);
+}
+
+.offline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #ea580c;
+  flex-shrink: 0;
+}
+
 /* ===================================================================
    Mobile Bottom Navigation Bar (White Frosted Glass)
    =================================================================== */

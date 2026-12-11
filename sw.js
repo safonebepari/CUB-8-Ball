@@ -3,12 +3,12 @@
  * Network-First caching for instant startup while always fetching live Firestore data.
  */
 
-const CACHE_NAME = "cub-8ball-v27";
+const CACHE_NAME = "cub-8ball-v28";
 const APP_SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=27",
-  "./app.js?v=24",
+  "./style.css?v=28",
+  "./app.js?v=28",
   "./manifest.json",
   "./icon.svg",
   "./icon-192.png",

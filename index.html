@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 
@@ -223,6 +223,12 @@
         </button>
       </div>
     </header>
+
+    <!-- Subtle Offline Status Indicator -->
+    <div id="offline-status-pill" class="offline-status-pill hidden" role="status" aria-live="polite">
+      <span class="offline-dot" aria-hidden="true"></span>
+      <span>Offline Mode • Viewing Saved Data</span>
+    </div>
 
     <!-- Main Content Dynamic Viewports -->
     <main class="main-body" id="main-content">
@@ -1069,6 +1075,6 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- App Logic (ES Module with Firebase v13.4.0) -->
-  <script type="module" src="app.js?v=24"></script>
+  <script type="module" src="app.js?v=28"></script>
 </body>
 </html>

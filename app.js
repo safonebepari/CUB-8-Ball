@@ -15,6 +15,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   collection,
   doc,
   getDoc,
@@ -46,10 +49,20 @@ const firebaseConfig = {
   appId: "1:979043121699:web:c0137eac6077dc8a5d0f96"
 };
 
-// Initialize Firebase Services
+// Initialize Firebase Services (with multi-tab persistent offline cache)
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+let db;
+try {
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager()
+    })
+  });
+} catch (persistenceErr) {
+  console.warn("Firestore offline persistence unavailable, using default:", persistenceErr);
+  db = getFirestore(app);
+}
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
@@ -195,71 +208,307 @@ function getMatchesPlayed(player) {
 }
 
 /* ===================================================================
-   Real-Time Firestore Listeners
+   Offline-First Local Cache & Incremental Delta Sync
    =================================================================== */
 
-function startFirestoreListeners() {
-  if (!unsubscribeUsers) {
-    const usersRef = collection(db, "users");
-    unsubscribeUsers = onSnapshot(
-      usersRef,
-      (snapshot) => {
-        AppState.players = snapshot.docs
-          .map(docSnap => {
-            const data = docSnap.data();
-            return {
-              uid: docSnap.id,
-              ...data,
-              isBanned: Boolean(data.isBanned),
-              isStudentAdmin: Boolean(data.isStudentAdmin),
-              points: typeof data.points === "number" ? data.points : 1000,
-              wins: data.wins || 0,
-              losses: data.losses || 0,
-              matchesPlayed: typeof data.matchesPlayed === "number" ? data.matchesPlayed : (data.wins || 0) + (data.losses || 0)
-            };
-          })
-          .sort((a, b) => (b.points || 0) - (a.points || 0));
-        AppState.usersLoaded = true;
+const CUB8_CACHE_KEY = "cub8_cache_v1";
+const CUB8_USERS_SYNC_KEY = "cub8_last_users_sync";
+const CUB8_MATCHES_SYNC_KEY = "cub8_last_matches_sync";
+const CUB8_LAST_UID_KEY = "cub8_last_uid";
 
-        // Keep currentUser synced with real-time snapshot (including live soft-ban / unban updates)
-        if (AppState.authUser) {
-          const updatedProfile = AppState.players.find(p => p.uid === AppState.authUser.uid);
-          if (updatedProfile) {
-            AppState.currentUser = updatedProfile;
-          } else if (AppState.currentUser && AppState.currentUser.uid === AppState.authUser.uid) {
-            AppState.currentUser = null;
-          }
-        }
+function serializeDocForCache(obj) {
+  if (!obj || typeof obj !== "object") return obj;
+  const out = {};
+  for (const [key, val] of Object.entries(obj)) {
+    if (val && typeof val === "object" && typeof val.toMillis === "function") {
+      out[key] = val.toMillis();
+    } else if (val && typeof val === "object" && typeof val.toDate === "function") {
+      out[key] = val.toDate().getTime();
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}
 
-        renderApp();
-      },
-      (error) => {
-        console.error("Firestore users listener error:", error);
-        showToast("Unable to sync leaderboard in real time.", "error");
-      }
-    );
+function readLocalSyncCache() {
+  try {
+    const raw = localStorage.getItem(CUB8_CACHE_KEY);
+    if (!raw) return { users: {}, matches: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      users: parsed?.users && typeof parsed.users === "object" ? parsed.users : {},
+      matches: parsed?.matches && typeof parsed.matches === "object" ? parsed.matches : {}
+    };
+  } catch (err) {
+    console.warn("Failed to read local cache:", err);
+    return { users: {}, matches: {} };
+  }
+}
+
+function writeLocalSyncCache(cache) {
+  try {
+    localStorage.setItem(CUB8_CACHE_KEY, JSON.stringify(cache));
+  } catch (err) {
+    console.warn("Failed to write local cache:", err);
+  }
+}
+
+function clearLocalSyncCache() {
+  try {
+    localStorage.removeItem(CUB8_CACHE_KEY);
+    localStorage.removeItem(CUB8_USERS_SYNC_KEY);
+    localStorage.removeItem(CUB8_MATCHES_SYNC_KEY);
+  } catch (err) {
+    console.warn("Failed to clear local cache:", err);
+  }
+}
+
+function normalizeUserRecord(uid, data) {
+  return {
+    uid,
+    ...data,
+    isBanned: Boolean(data.isBanned),
+    isStudentAdmin: Boolean(data.isStudentAdmin),
+    points: typeof data.points === "number" ? data.points : 1000,
+    wins: data.wins || 0,
+    losses: data.losses || 0,
+    matchesPlayed: typeof data.matchesPlayed === "number" ? data.matchesPlayed : (data.wins || 0) + (data.losses || 0)
+  };
+}
+
+function rebuildStateFromCache(cache) {
+  const usersMap = cache?.users || {};
+  const matchesMap = cache?.matches || {};
+
+  AppState.players = Object.entries(usersMap)
+    .map(([uid, data]) => normalizeUserRecord(uid, data))
+    .sort((a, b) => (b.points || 0) - (a.points || 0));
+
+  AppState.matches = Object.entries(matchesMap)
+    .map(([id, data]) => ({ id, ...data }))
+    .sort((a, b) => toMillis(b.createdAt || b.approvedAt) - toMillis(a.createdAt || a.approvedAt));
+
+  if (Object.keys(usersMap).length > 0) AppState.usersLoaded = true;
+  if (Object.keys(matchesMap).length > 0 || localStorage.getItem(CUB8_MATCHES_SYNC_KEY)) {
+    AppState.matchesLoaded = true;
   }
 
+  const targetUid = AppState.authUser?.uid || (() => {
+    try { return localStorage.getItem(CUB8_LAST_UID_KEY); } catch { return null; }
+  })();
+
+  if (targetUid) {
+    const matched = AppState.players.find(p => p.uid === targetUid);
+    if (matched) {
+      AppState.currentUser = matched;
+    } else if (AppState.authUser && AppState.currentUser?.uid === AppState.authUser.uid) {
+      AppState.currentUser = null;
+    }
+  }
+}
+
+function hydrateFromLocalCache() {
+  const cache = readLocalSyncCache();
+  const hasUsers = Object.keys(cache.users).length > 0;
+  const hasMatches = Object.keys(cache.matches).length > 0;
+  if (!hasUsers && !hasMatches) return false;
+
+  rebuildStateFromCache(cache);
+  return true;
+}
+
+function removeCachedDocs({ userIds = [], matchIds = [] } = {}) {
+  const cache = readLocalSyncCache();
+  let changed = false;
+  userIds.forEach(uid => {
+    if (cache.users[uid]) {
+      delete cache.users[uid];
+      changed = true;
+    }
+  });
+  matchIds.forEach(mid => {
+    if (cache.matches[mid]) {
+      delete cache.matches[mid];
+      changed = true;
+    }
+  });
+  if (changed) {
+    writeLocalSyncCache(cache);
+    rebuildStateFromCache(cache);
+    renderApp();
+  }
+}
+
+function updateOfflineIndicator() {
+  const pill = document.getElementById("offline-status-pill");
+  if (!pill) return;
+  pill.classList.toggle("hidden", navigator.onLine !== false);
+}
+
+function requireOnline(actionLabel = "perform this action") {
+  if (navigator.onLine === false) {
+    showToast(`Offline Mode: Reconnect to the internet to ${actionLabel}.`, "warning");
+    return false;
+  }
+  return true;
+}
+
+function stopFirestoreListeners() {
+  if (unsubscribeUsers) {
+    unsubscribeUsers();
+    unsubscribeUsers = null;
+  }
+  if (unsubscribeMatches) {
+    unsubscribeMatches();
+    unsubscribeMatches = null;
+  }
+}
+
+function attachIncrementalUsersListener(sinceMs) {
+  if (unsubscribeUsers) {
+    unsubscribeUsers();
+    unsubscribeUsers = null;
+  }
+  const q = query(collection(db, "users"), where("updatedAt", ">", Timestamp.fromMillis(sinceMs)));
+  unsubscribeUsers = onSnapshot(
+    q,
+    (snapshot) => {
+      if (snapshot.empty) return;
+      const cache = readLocalSyncCache();
+      let maxUpdated = sinceMs;
+      snapshot.docChanges().forEach(change => {
+        if (change.type === "removed") {
+          delete cache.users[change.doc.id];
+        } else {
+          const serialized = serializeDocForCache(change.doc.data());
+          cache.users[change.doc.id] = serialized;
+          if (typeof serialized.updatedAt === "number" && serialized.updatedAt > maxUpdated) {
+            maxUpdated = serialized.updatedAt;
+          }
+        }
+      });
+      localStorage.setItem(CUB8_USERS_SYNC_KEY, String(Math.max(maxUpdated, Date.now())));
+      writeLocalSyncCache(cache);
+      rebuildStateFromCache(cache);
+      AppState.usersLoaded = true;
+      renderApp();
+    },
+    (error) => {
+      console.error("Firestore incremental users listener error:", error);
+    }
+  );
+}
+
+function attachIncrementalMatchesListener(sinceMs) {
+  if (unsubscribeMatches) {
+    unsubscribeMatches();
+    unsubscribeMatches = null;
+  }
+  const q = query(collection(db, "matches"), where("updatedAt", ">", Timestamp.fromMillis(sinceMs)));
+  unsubscribeMatches = onSnapshot(
+    q,
+    (snapshot) => {
+      if (snapshot.empty) return;
+      const cache = readLocalSyncCache();
+      let maxUpdated = sinceMs;
+      snapshot.docChanges().forEach(change => {
+        if (change.type === "removed") {
+          delete cache.matches[change.doc.id];
+        } else {
+          const serialized = serializeDocForCache(change.doc.data());
+          cache.matches[change.doc.id] = serialized;
+          if (typeof serialized.updatedAt === "number" && serialized.updatedAt > maxUpdated) {
+            maxUpdated = serialized.updatedAt;
+          }
+        }
+      });
+      localStorage.setItem(CUB8_MATCHES_SYNC_KEY, String(Math.max(maxUpdated, Date.now())));
+      writeLocalSyncCache(cache);
+      rebuildStateFromCache(cache);
+      AppState.matchesLoaded = true;
+      finalizeExpiredRejections();
+      renderApp();
+    },
+    (error) => {
+      console.error("Firestore incremental matches listener error:", error);
+    }
+  );
+}
+
+async function startFirestoreListeners(forceFullSync = false) {
+  if (navigator.onLine === false) {
+    updateOfflineIndicator();
+    return;
+  }
+
+  if (forceFullSync) {
+    stopFirestoreListeners();
+  }
+
+  // 1. Users Incremental Delta Sync
+  if (!unsubscribeUsers) {
+    const cache = readLocalSyncCache();
+    const lastUsersSync = Number(localStorage.getItem(CUB8_USERS_SYNC_KEY) || "0");
+    const hasCachedUsers = Object.keys(cache.users).length > 0 && lastUsersSync > 0 && !forceFullSync;
+
+    if (hasCachedUsers) {
+      attachIncrementalUsersListener(lastUsersSync);
+    } else {
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        const freshCache = readLocalSyncCache();
+        freshCache.users = {};
+        snap.docs.forEach(docSnap => {
+          freshCache.users[docSnap.id] = serializeDocForCache(docSnap.data());
+        });
+        const syncNow = Date.now();
+        localStorage.setItem(CUB8_USERS_SYNC_KEY, String(syncNow));
+        writeLocalSyncCache(freshCache);
+        rebuildStateFromCache(freshCache);
+        AppState.usersLoaded = true;
+        renderApp();
+        attachIncrementalUsersListener(syncNow);
+      } catch (error) {
+        console.error("Firestore initial users sync error:", error);
+        if (!AppState.usersLoaded) {
+          showToast("Unable to sync leaderboard right now.", "error");
+        }
+      }
+    }
+  }
+
+  // 2. Matches Incremental Delta Sync
   if (!unsubscribeMatches) {
-    const matchesRef = collection(db, "matches");
-    unsubscribeMatches = onSnapshot(
-      matchesRef,
-      (snapshot) => {
-        AppState.matches = snapshot.docs
-          .map(docSnap => ({
-            id: docSnap.id,
-            ...docSnap.data()
-          }))
-          .sort((a, b) => toMillis(b.createdAt || b.approvedAt) - toMillis(a.createdAt || a.approvedAt));
+    const cache = readLocalSyncCache();
+    const lastMatchesSync = Number(localStorage.getItem(CUB8_MATCHES_SYNC_KEY) || "0");
+    const hasCachedMatches = lastMatchesSync > 0 && !forceFullSync;
+
+    if (hasCachedMatches) {
+      attachIncrementalMatchesListener(lastMatchesSync);
+    } else {
+      try {
+        const snap = await getDocs(collection(db, "matches"));
+        const freshCache = readLocalSyncCache();
+        freshCache.matches = {};
+        snap.docs.forEach(docSnap => {
+          freshCache.matches[docSnap.id] = serializeDocForCache(docSnap.data());
+        });
+        const syncNow = Date.now();
+        localStorage.setItem(CUB8_MATCHES_SYNC_KEY, String(syncNow));
+        writeLocalSyncCache(freshCache);
+        rebuildStateFromCache(freshCache);
         AppState.matchesLoaded = true;
         finalizeExpiredRejections();
         renderApp();
-      },
-      (error) => {
-        console.error("Firestore matches listener error:", error);
-        showToast("Unable to sync match feed in real time.", "error");
+        attachIncrementalMatchesListener(syncNow);
+      } catch (error) {
+        console.error("Firestore initial matches sync error:", error);
+        if (!AppState.matchesLoaded) {
+          showToast("Unable to sync match feed right now.", "error");
+        }
       }
-    );
+    }
   }
 }
 
@@ -274,6 +523,7 @@ function initAuthListener() {
     if (!fbUser) {
       AppState.currentUser = null;
       pendingOnboardingData = null;
+      try { localStorage.removeItem(CUB8_LAST_UID_KEY); } catch {}
       closeModal("modal-onboarding");
       if (AppState.activeTab === "admin") {
         switchTab("leaderboard");
@@ -282,6 +532,8 @@ function initAuthListener() {
       }
       return;
     }
+
+    try { localStorage.setItem(CUB8_LAST_UID_KEY, fbUser.uid); } catch {}
 
     try {
       const userRef = doc(db, "users", fbUser.uid);
@@ -306,7 +558,8 @@ function initAuthListener() {
         if (!userSnap.exists()) {
           await setDoc(userRef, {
             ...facultyProfile,
-            createdAt: serverTimestamp()
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
           });
         } else {
           const existing = userSnap.data();
@@ -315,6 +568,7 @@ function initAuthListener() {
           if (existing.isPlayer !== false) syncUpdates.isPlayer = false;
           if (fbUser.photoURL && existing.photoURL !== fbUser.photoURL) syncUpdates.photoURL = fbUser.photoURL;
           if (Object.keys(syncUpdates).length > 0) {
+            syncUpdates.updatedAt = serverTimestamp();
             await updateDoc(userRef, syncUpdates).catch(err => console.warn("Faculty sync skipped:", err));
           }
         }
@@ -342,6 +596,7 @@ function initAuthListener() {
           updates.isBanned = false;
         }
         if (Object.keys(updates).length > 0) {
+          updates.updatedAt = serverTimestamp();
           updateDoc(userRef, updates).catch(err => console.warn("Profile metadata sync skipped:", err));
         }
 
@@ -471,7 +726,8 @@ async function saveStudentProfile(profileData) {
       role: userRole,
       avatar: initials,
       profileLocked: true,
-      createdAt: serverTimestamp()
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
     };
 
     await setDoc(doc(db, "users", uid), newUserDoc);
@@ -521,6 +777,8 @@ async function logoutUser() {
 
 async function submitMatch(matchData) {
   const { opponentId, matchOutcome, notes } = matchData;
+
+  if (!requireOnline("submit a match")) return false;
 
   if (!AppState.currentUser) {
     showToast("Please sign in with Google before submitting a match.", "error");
@@ -575,6 +833,7 @@ async function submitMatch(matchData) {
       loserDelta: -15,
       pointsDelta: 20,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
       // Denormalized display metadata
       submitterName: AppState.currentUser.name,
       submitterStudentId: AppState.currentUser.studentId,
@@ -617,6 +876,8 @@ async function submitMatch(matchData) {
  * Loser: +1 loss (+1 matchesPlayed)
  */
 async function approveMatch(matchId) {
+  if (!requireOnline("approve a match")) return false;
+
   if (!AppState.currentUser) {
     showToast("Please sign in with Google to approve matches.", "error");
     openLoginModal();
@@ -670,14 +931,16 @@ async function approveMatch(matchId) {
         loserDelta: -15,
         pointsDelta: 20,
         approvedAt: serverTimestamp(),
-        approvedBy: AppState.currentUser.uid
+        approvedBy: AppState.currentUser.uid,
+        updatedAt: serverTimestamp()
       });
 
       if (winnerSnap.exists()) {
         transaction.update(winnerRef, {
           points: increment(20),
           wins: increment(1),
-          matchesPlayed: increment(1)
+          matchesPlayed: increment(1),
+          updatedAt: serverTimestamp()
         });
       }
 
@@ -687,7 +950,8 @@ async function approveMatch(matchId) {
         transaction.update(loserRef, {
           points: Math.max(0, currentLoserPts - 15),
           losses: increment(1),
-          matchesPlayed: increment(1)
+          matchesPlayed: increment(1),
+          updatedAt: serverTimestamp()
         });
       }
     });
@@ -705,6 +969,8 @@ async function approveMatch(matchId) {
  * Reject Match with 20-Minute Undo Grace Period
  */
 async function rejectMatch(matchId) {
+  if (!requireOnline("dispute a match")) return false;
+
   if (!AppState.currentUser) {
     showToast("Please sign in with Google first.", "error");
     openLoginModal();
@@ -733,7 +999,8 @@ async function rejectMatch(matchId) {
     await updateDoc(doc(db, "matches", matchId), {
       status: "rejecting",
       rejectExpiresAt: Date.now() + REJECT_GRACE_PERIOD_MS,
-      rejectedBy: AppState.currentUser.uid
+      rejectedBy: AppState.currentUser.uid,
+      updatedAt: serverTimestamp()
     });
     showToast("Match marked for rejection. You have 20 minutes to undo.", "warning");
     return true;
@@ -748,6 +1015,8 @@ async function rejectMatch(matchId) {
  * Undo Match Rejection within 20-Minute Grace Period
  */
 async function undoRejectMatch(matchId) {
+  if (!requireOnline("undo a rejection")) return false;
+
   if (!AppState.currentUser) {
     showToast("Please sign in with Google first.", "error");
     openLoginModal();
@@ -782,7 +1051,8 @@ async function undoRejectMatch(matchId) {
     await updateDoc(doc(db, "matches", matchId), {
       status: "pending",
       rejectExpiresAt: deleteField(),
-      rejectedBy: deleteField()
+      rejectedBy: deleteField(),
+      updatedAt: serverTimestamp()
     });
     showToast("Rejection undone! Match restored to pending approval.", "success");
     return true;
@@ -794,7 +1064,7 @@ async function undoRejectMatch(matchId) {
 }
 
 function finalizeExpiredRejections() {
-  if (!AppState.currentUser) return false;
+  if (!AppState.currentUser || navigator.onLine === false) return false;
 
   const now = Date.now();
   let triggered = false;
@@ -814,7 +1084,8 @@ function finalizeExpiredRejections() {
       updateDoc(doc(db, "matches", match.id), {
         status: "rejected",
         rejectedAt: serverTimestamp(),
-        rejectExpiresAt: deleteField()
+        rejectExpiresAt: deleteField(),
+        updatedAt: serverTimestamp()
       })
         .then(() => {
           showToast("20-minute grace period expired. Disputed match finalized as rejected.", "warning");
@@ -868,6 +1139,7 @@ function startRejectionTimer() {
    =================================================================== */
 
 async function adminForceApprove(matchId) {
+  if (!requireOnline("force-approve a match")) return false;
   if (!isAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     return false;
@@ -904,14 +1176,16 @@ async function adminForceApprove(matchId) {
         approvedAt: serverTimestamp(),
         approvedBy: AppState.currentUser.uid,
         forceApproved: true,
-        rejectExpiresAt: deleteField()
+        rejectExpiresAt: deleteField(),
+        updatedAt: serverTimestamp()
       });
 
       if (winnerSnap.exists()) {
         transaction.update(winnerRef, {
           points: increment(20),
           wins: increment(1),
-          matchesPlayed: increment(1)
+          matchesPlayed: increment(1),
+          updatedAt: serverTimestamp()
         });
       }
 
@@ -921,7 +1195,8 @@ async function adminForceApprove(matchId) {
         transaction.update(loserRef, {
           points: Math.max(0, currentLoserPts - 15),
           losses: increment(1),
-          matchesPlayed: increment(1)
+          matchesPlayed: increment(1),
+          updatedAt: serverTimestamp()
         });
       }
     });
@@ -936,6 +1211,7 @@ async function adminForceApprove(matchId) {
 }
 
 async function adminDeleteMatch(matchId) {
+  if (!requireOnline("delete a match")) return false;
   if (!isAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     return false;
@@ -947,6 +1223,7 @@ async function adminDeleteMatch(matchId) {
 
   try {
     await deleteDoc(doc(db, "matches", matchId));
+    removeCachedDocs({ matchIds: [matchId] });
     showToast("Match entry deleted (stats unchanged).", "info");
     return true;
   } catch (err) {
@@ -957,6 +1234,7 @@ async function adminDeleteMatch(matchId) {
 }
 
 async function executeDeleteAndRevert(matchId) {
+  if (!requireOnline("revert a match")) return false;
   try {
     await runTransaction(db, async (transaction) => {
       const matchRef = doc(db, "matches", matchId);
@@ -989,7 +1267,8 @@ async function executeDeleteAndRevert(matchId) {
           transaction.update(winnerRef, {
             points: Math.max(0, (typeof wData.points === "number" ? wData.points : 1000) - winRevert),
             wins: Math.max(0, (wData.wins || 0) - 1),
-            matchesPlayed: Math.max(0, wPlayed - 1)
+            matchesPlayed: Math.max(0, wPlayed - 1),
+            updatedAt: serverTimestamp()
           });
         }
 
@@ -1001,7 +1280,8 @@ async function executeDeleteAndRevert(matchId) {
           transaction.update(loserRef, {
             points: (typeof lData.points === "number" ? lData.points : 1000) + loseRestore,
             losses: Math.max(0, (lData.losses || 0) - 1),
-            matchesPlayed: Math.max(0, lPlayed - 1)
+            matchesPlayed: Math.max(0, lPlayed - 1),
+            updatedAt: serverTimestamp()
           });
         }
       }
@@ -1009,6 +1289,7 @@ async function executeDeleteAndRevert(matchId) {
       transaction.delete(matchRef);
     });
 
+    removeCachedDocs({ matchIds: [matchId] });
     showToast("Match deleted and player stats reverted!", "success");
     return true;
   } catch (err) {
@@ -1045,9 +1326,12 @@ async function adminQuickDeleteFeedMatch(matchId) {
     return executeDeleteAndRevert(matchId);
   }
 
+  if (!requireOnline("delete a match")) return false;
+
   if (confirm("Delete this feed entry ONLY without reverting player points or stats?")) {
     try {
       await deleteDoc(doc(db, "matches", matchId));
+      removeCachedDocs({ matchIds: [matchId] });
       showToast("Match entry deleted (stats unchanged).", "info");
       return true;
     } catch (err) {
@@ -1061,6 +1345,7 @@ async function adminQuickDeleteFeedMatch(matchId) {
 }
 
 async function adminAdjustPoints(uid, delta) {
+  if (!requireOnline("adjust player points")) return false;
   if (!isAnyAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     return false;
@@ -1081,7 +1366,8 @@ async function adminAdjustPoints(uid, delta) {
 
   try {
     await updateDoc(doc(db, "users", uid), {
-      points: nextPoints
+      points: nextPoints,
+      updatedAt: serverTimestamp()
     });
     const sign = delta >= 0 ? `+${delta}` : `${delta}`;
     showToast(`Updated ${player.name}: ${sign} pts (Now ${nextPoints} pts).`, "success");
@@ -1094,6 +1380,7 @@ async function adminAdjustPoints(uid, delta) {
 }
 
 async function adminSetCustomPoints(uid) {
+  if (!requireOnline("set custom points")) return false;
   if (!isAnyAdmin()) {
     showToast("Access denied: Admin privileges required.", "error");
     return false;
@@ -1118,7 +1405,8 @@ async function adminSetCustomPoints(uid) {
 
   try {
     await updateDoc(doc(db, "users", uid), {
-      points: parsed
+      points: parsed,
+      updatedAt: serverTimestamp()
     });
     showToast(`Set ${player.name}'s rating to ${parsed} pts.`, "success");
     return true;
@@ -1130,6 +1418,7 @@ async function adminSetCustomPoints(uid) {
 }
 
 async function adminToggleBanPlayer(uid) {
+  if (!requireOnline("update player suspension")) return false;
   if (!isFullAdmin()) {
     showToast("Access denied: Full Admin privileges required.", "error");
     return false;
@@ -1152,7 +1441,8 @@ async function adminToggleBanPlayer(uid) {
 
   try {
     await updateDoc(doc(db, "users", uid), {
-      isBanned: nextBanState
+      isBanned: nextBanState,
+      updatedAt: serverTimestamp()
     });
     if (nextBanState) {
       showToast(`Suspended ${player.name}. Hidden from leaderboard (stats preserved).`, "warning");
@@ -1168,6 +1458,7 @@ async function adminToggleBanPlayer(uid) {
 }
 
 async function adminResetPlayerStats(uid) {
+  if (!requireOnline("reset player stats")) return false;
   if (!isFullAdmin()) {
     showToast("Access denied: Full Admin privileges required.", "error");
     return false;
@@ -1190,7 +1481,8 @@ async function adminResetPlayerStats(uid) {
       points: 1000,
       wins: 0,
       losses: 0,
-      matchesPlayed: 0
+      matchesPlayed: 0,
+      updatedAt: serverTimestamp()
     });
     const customInput = document.getElementById(`admin-custom-pts-${uid}`);
     if (customInput) customInput.value = "";
@@ -1204,6 +1496,7 @@ async function adminResetPlayerStats(uid) {
 }
 
 async function adminToggleStudentAdmin(uid) {
+  if (!requireOnline("update admin roles")) return false;
   if (!isSuperAdmin()) {
     showToast("Access denied: Only Super Admin can manage Student Admin roles.", "error");
     return false;
@@ -1226,7 +1519,8 @@ async function adminToggleStudentAdmin(uid) {
 
   try {
     await updateDoc(doc(db, "users", uid), {
-      isStudentAdmin: nextVal
+      isStudentAdmin: nextVal,
+      updatedAt: serverTimestamp()
     });
     showToast(
       nextVal
@@ -1243,6 +1537,7 @@ async function adminToggleStudentAdmin(uid) {
 }
 
 async function adminResetSeasonPoints() {
+  if (!requireOnline("reset season points")) return false;
   if (!isFullAdmin()) {
     showToast("Access denied: Full Admin privileges required.", "error");
     return false;
@@ -1267,7 +1562,7 @@ async function adminResetSeasonPoints() {
       const batch = writeBatch(db);
       const chunk = playerDocs.slice(i, i + 450);
       chunk.forEach(d => {
-        batch.update(d.ref, { points: 1000 });
+        batch.update(d.ref, { points: 1000, updatedAt: serverTimestamp() });
       });
       await batch.commit();
     }
@@ -1336,7 +1631,8 @@ function buildDemoSeedDataset() {
       isStudentAdmin: false,
       isDemo: true,
       matchesPlayed: p.wins + p.losses,
-      createdAt: Timestamp.fromMillis(nowMs - (15 * DAY_MS) + idx * 60000)
+      createdAt: Timestamp.fromMillis(nowMs - (15 * DAY_MS) + idx * 60000),
+      updatedAt: Timestamp.fromMillis(nowMs)
     };
   });
 
@@ -1396,7 +1692,8 @@ function buildDemoSeedDataset() {
       isDemo: true,
       createdAt: ts,
       approvedAt: Timestamp.fromMillis(matchMs + 120000),
-      approvedBy: adminUid
+      approvedBy: adminUid,
+      updatedAt: Timestamp.fromMillis(nowMs)
     };
   });
 
@@ -1404,6 +1701,7 @@ function buildDemoSeedDataset() {
 }
 
 async function adminSeedDemoData() {
+  if (!requireOnline("create demo accounts")) return false;
   if (!isFullAdmin()) {
     showToast("Access denied: Full Admin privileges required.", "error");
     return false;
@@ -1433,6 +1731,8 @@ async function adminSeedDemoData() {
     });
 
     await batch.commit();
+    clearLocalSyncCache();
+    await startFirestoreListeners(true);
     renderApp();
     showToast(`Seeded ${demoPlayers.length} demo players across 5 depts and ${demoMatches.length} verified matches!`, "success");
     return true;
@@ -1452,6 +1752,7 @@ async function adminSeedDemoData() {
 }
 
 async function adminDeleteDemoPlayer(uid) {
+  if (!requireOnline("delete a demo account")) return false;
   if (!isFullAdmin()) {
     showToast("Access denied: Full Admin privileges required.", "error");
     return false;
@@ -1470,7 +1771,7 @@ async function adminDeleteDemoPlayer(uid) {
 
   try {
     await deleteDoc(doc(db, "users", uid));
-    renderApp();
+    removeCachedDocs({ userIds: [uid] });
     showToast(`Deleted demo account ${target?.name || uid}.`, "success");
     return true;
   } catch (err) {
@@ -1483,6 +1784,7 @@ async function adminDeleteDemoPlayer(uid) {
 }
 
 async function adminDeleteDemoData() {
+  if (!requireOnline("delete demo accounts")) return false;
   if (!isFullAdmin()) {
     showToast("Access denied: Full Admin privileges required.", "error");
     return false;
@@ -1533,6 +1835,8 @@ async function adminDeleteDemoData() {
       await batch.commit();
     }
 
+    clearLocalSyncCache();
+    await startFirestoreListeners(true);
     renderApp();
     showToast(`Deleted ${demoRefs.length} demo records cleanly. Real accounts & matches untouched.`, "success");
     return true;
@@ -3869,9 +4173,26 @@ function formatTimeAgo(date) {
    =================================================================== */
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Start real-time Firestore & Firebase Auth listeners
+  // 1. Instant Offline-First Cache Hydration (zero loading delay)
+  hydrateFromLocalCache();
+  updateOfflineIndicator();
+  renderApp();
+
+  // 2. Start incremental Firestore delta sync & Firebase Auth listeners
   startFirestoreListeners();
   initAuthListener();
+
+  window.addEventListener("online", () => {
+    updateOfflineIndicator();
+    startFirestoreListeners();
+    showToast("Back online! Syncing latest rankings...", "success");
+  });
+
+  window.addEventListener("offline", () => {
+    updateOfflineIndicator();
+    stopFirestoreListeners();
+    showToast("Offline Mode • Viewing saved data", "warning");
+  });
 
   // Navigation handlers (Desktop & Mobile)
   document.querySelectorAll("[data-tab]").forEach(el => {
@@ -4295,6 +4616,7 @@ function initHeaderRefresh() {
     if (btn.classList.contains("is-spinning")) return;
     btn.classList.add("is-spinning");
     btn.disabled = true;
+    clearLocalSyncCache();
     setTimeout(() => {
       window.location.reload();
     }, 280);
